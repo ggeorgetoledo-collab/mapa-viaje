@@ -158,6 +158,7 @@ textarea{ min-height:110px; resize:vertical; }
 .pin.off{ background:#fff; color:#16201b; width:30px; height:30px; font-size:15px; }
 .pin.vis{ background:#ffcf33; color:#16201b; }
 .pin.next{ outline:3px solid #2a68d1; outline-offset:2px; }
+  .pin-c.pin-sel{ transform:scale(1.35); outline:3px solid #2a68d1; outline-offset:2px; }
 .pin-c{ width:28px; height:28px; border-radius:8px; border:2px solid #16201b; box-shadow:2px 2px 0 #16201b; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; }
 #btnCerca{ background:#e8743b; color:#fff; }
 /* Atribución de Google */
@@ -431,7 +432,7 @@ body.navegando.vmapa #toasts{ bottom:calc(120px + env(safe-area-inset-bottom)); 
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 15 · 1-dic-2026</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 16 · 1-dic-2026</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check" style="margin-top:10px"><input type="checkbox" id="optDespierta"> Mantener pantalla encendida mientras sigo el GPS</label>
       <h3>Zona de riesgo</h3>
@@ -1007,8 +1008,29 @@ const RICO = {
   vis:'<path d="M5 12l5 5 9-10"/>',
   mov:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
   del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
-  cerca:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>'
+  cerca:'<circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/>',
+  add:'<path d="M12 4v16M4 12h16"/>',
+  gmap:'<path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/>',
+  comp:'<circle cx="6" cy="12" r="2.5"/><circle cx="18" cy="6" r="2.5"/><circle cx="18" cy="18" r="2.5"/><path d="M8.2 10.8l7.6-3.6M8.2 13.2l7.6 3.6"/>'
 };
+// Rueda para lugares encontrados (categorías o buscador), que aún no están en el viaje
+function opcionesLugar(x){
+  const L0 = { nombre:x.nombre, lat:x.lat, lng:x.lng };
+  return [
+    { k:'nav', t:'Manejar', c:'#2E7553', ico:'#fff', fn:() => iniciarNav(L0) },
+    { k:'add', t:'Guardar', c:'#ffcf33', fn:x.guardar },
+    { k:'ver', t:'Ficha', c:'#7cc0f5', fn:x.ficha },
+    { k:'gmap', t:'Google Maps', c:'#fff', fn:() => abrirFuera(x.url || gmaps(x)) },
+    { k:'comp', t:'Compartir', c:'#fff', fn:() => compartirLugar(x.nombre, x.lat, x.lng) },
+    { k:'cerca', t:'Cerca', c:'#e8743b', ico:'#fff', fn:() => buscarCerca({ lat:x.lat, lng:x.lng, nombre:x.nombre }) }
+  ];
+}
+function ruedaEnMarcador(m, x){
+  const el = m.getElement(); if(!el) return;
+  el.addEventListener('pointerdown', ev => { if(ev.button > 0) return; ev.preventDefault(); ev.stopPropagation(); abrirRueda({ nombre:x.nombre, lat:x.lat, lng:x.lng }, ev, opcionesLugar(x)); });
+  el.addEventListener('click', ev => ev.stopPropagation());
+  el.addEventListener('contextmenu', ev => ev.preventDefault());
+}
 function opcionesRueda(p){
   return [
     { k:'nav', t:'Manejar', c:'#2E7553', ico:'#fff', fn:() => iniciarNav(p) },
@@ -1025,13 +1047,13 @@ function opcionesRueda(p){
 }
 function abrirFuera(url){ const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
 function vibrar(ms){ try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} }
-function abrirRueda(p, ev){
+function abrirRueda(p, ev, opsExtra){
   cerrarRueda();
   const wrap = $('.map-wrap'), box = wrap.getBoundingClientRect();
   const R = 100, M = R + 40;
   const pt = map.latLngToContainerPoint([p.lat, p.lng]);
   const cx = Math.min(Math.max(pt.x, M), box.width - M), cy = Math.min(Math.max(pt.y, M + 24), box.height - M);
-  const ops = opcionesRueda(p), n = ops.length;
+  const ops = opsExtra || opcionesRueda(p), n = ops.length;
   const el = document.createElement('div'); el.className = 'rueda'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Opciones de ' + p.nombre);
   el.innerHTML = '<div class="r-centro" style="left:' + cx + 'px;top:' + cy + 'px"><span>' + esc(p.nombre) + '</span></div>' +
     ops.map((o, i) => {
@@ -1042,10 +1064,13 @@ function abrirRueda(p, ev){
   requestAnimationFrame(() => el.classList.add('on'));
   map.dragging.disable();
   vibrar(12);
-  rueda = { el, ops, p, cx, cy, box, x0:ev.clientX, y0:ev.clientY, presionado:true, movio:false, hot:-1 };
+  rueda = { el, ops, p, cx, cy, box, x0:ev.clientX, y0:ev.clientY, presionado:true, movio:false, hot:-1, t0:Date.now(), tSuelta:0 };
   el.addEventListener('click', e => {
     const b = e.target.closest('.r-op');
-    if(b) elegir(+b.dataset.i); else if(!rueda || !rueda.presionado) cerrarRueda();
+    // En pantallas táctiles el "click" del mismo toque que abrió la rueda llega después de soltar: se ignora
+    const ecoDelToque = rueda && !rueda.presionado && !rueda.movio && Date.now() - rueda.tSuelta < 250;
+    if(ecoDelToque) return;
+    if(b) elegir(+b.dataset.i); else if(rueda && !rueda.presionado) cerrarRueda();
   });
 }
 function marcar(i){
@@ -1067,7 +1092,7 @@ window.addEventListener('pointermove', e => {
 });
 window.addEventListener('pointerup', () => {
   if(!rueda || !rueda.presionado) return;
-  rueda.presionado = false;
+  rueda.presionado = false; rueda.tSuelta = Date.now();
   if(rueda.movio && rueda.hot >= 0) elegir(rueda.hot);
   else marcar(-1);
 });
@@ -1221,8 +1246,8 @@ function mostrarCercaEnMapa(xs, uno){
     xs.forEach(x => {
       const C = CATS[x.cat];
       const m = L.marker([x.lat, x.lng], { icon:L.divIcon({ className:'', html:'<div class="pin-c" style="background:' + C.c + ';color:' + (x.cat === 'parque' ? '#fff' : '#16201b') + '">' + C.ico + '</div>', iconSize:[28,28], iconAnchor:[14,14] }) }).addTo(capaCerca);
-      m.bindPopup(() => { const d = document.createElement('div'); d.innerHTML = '<div class="pop-t">' + esc(x.n) + '</div><div class="dim tiny">' + esc(C.t + ' · ' + fmtKm(x.d) + ' de ' + cercaOrigen.nombre) + '</div><div class="pop-b"><a class="btn sm primary" href="' + gmaps(x) + '" target="_blank" rel="noopener">Navegar</a><button class="btn sm" type="button">Detalle</button></div>'; d.querySelector('button').onclick = () => { map.closePopup(); fichaCerca(x); }; return d; });
-      if(uno) setTimeout(() => m.openPopup(), 300);
+      ruedaEnMarcador(m, { nombre:x.n, lat:x.lat, lng:x.lng, url:x.g ? x.osm : '', guardar:() => guardarCerca(x), ficha:() => fichaCerca(x) });
+      if(uno) m.getElement().querySelector('.pin-c').classList.add('pin-sel');
     });
     siguiendo = false; marcarSeguir();
     if(nav){ nav.vista = true; $('#nvVista').classList.add('on'); toast('Toca ⛶ para volver a seguir tu ruta', ''); }
@@ -1396,6 +1421,7 @@ function mostrarLugar(x){
   quitarLugarTemp();
   if(!map) return;
   lugarTemp = L.marker([x.lat, x.lng], { icon:L.divIcon({ className:'', html:'<div class="lugar-temp"></div>', iconSize:[30,30], iconAnchor:[4,30] }), zIndexOffset:1500 }).addTo(map);
+  ruedaEnMarcador(lugarTemp, { nombre:x.nombre, lat:x.lat, lng:x.lng, guardar:() => { const b = $('#hojaCuerpo [data-ha="add"]'); if(b) b.click(); }, ficha:() => { hojaModo = { tipo:'lugar', x }; pintarHoja(); ponerHoja('mid'); } });
   hojaModo = { tipo:'lugar', x }; pintarHoja(); ponerHoja('mid');
   siguiendo = false; marcarSeguir();
   map.flyTo(centroVisible([x.lat, x.lng], 13), 13, { duration:.6 });
