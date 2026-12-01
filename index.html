@@ -160,6 +160,11 @@ textarea{ min-height:110px; resize:vertical; }
 .pin.next{ outline:3px solid #2a68d1; outline-offset:2px; }
 .pin-c{ width:28px; height:28px; border-radius:8px; border:2px solid #16201b; box-shadow:2px 2px 0 #16201b; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; }
 #btnCerca{ background:#e8743b; color:#fff; }
+/* Atribución de Google */
+.g-attr{ position:absolute; left:8px; bottom:6px; z-index:600; display:flex; align-items:center; gap:6px; font-size:11px; color:#444; background:rgba(255,255,255,.8); border-radius:4px; padding:1px 6px; pointer-events:none; }
+.g-attr b{ font-family:Arial, sans-serif; font-size:15px; letter-spacing:-.3px; color:#5f6368; }
+.g-attr.sat{ background:rgba(0,0,0,.35); color:#fff; } .g-attr.sat b{ color:#fff; }
+body.navegando .g-attr{ bottom:calc(110px + env(safe-area-inset-bottom)); }
 /* Modo manejo */
 body.navegando .topbar, body.navegando #barra, body.navegando .map-card, body.navegando .map-tools{ display:none !important; }
 body.navegando .map-wrap{ top:0; bottom:0; }
@@ -270,6 +275,7 @@ body.navegando .map-wrap{ top:0; bottom:0; }
   <div class="map-wrap">
     <div id="map"></div>
     <div class="map-card" id="mapCard"></div>
+    <div class="g-attr hidden" id="gAttr"><b>Google</b><span id="gCopy"></span></div>
     <div id="navUI" class="hidden">
       <div class="nv-top"><div class="nv-ico" id="nvIco"></div><div class="nv-tx"><div class="nv-d" id="nvDist">—</div><div class="nv-i" id="nvInstr">Buscando GPS…</div></div></div>
       <div class="nv-luego hidden" id="nvLuego"></div>
@@ -331,6 +337,26 @@ body.navegando .map-wrap{ top:0; bottom:0; }
       <h3>Ruta por carretera</h3>
       <p class="dim small">La línea de la ruta se calcula por internet (OSRM, datos de OpenStreetMap) y queda guardada. Si cambias paradas sin señal, se dibuja recta y punteada hasta que haya conexión.</p>
       <div class="btn-row"><button class="btn" type="button" id="btnRecalc">Recalcular ruta</button></div>
+    </div>
+    <div class="card" id="cardGoogle">
+      <h2>Google Maps</h2>
+      <p class="dim small" style="margin-top:0">Con una clave de Google, el mapa (calles o satélite) y las rutas usan Google. Sin señal, la app vuelve sola a OpenStreetMap con lo que tenga guardado.</p>
+      <label class="f">Clave de API de Google<input id="gKey" autocomplete="off" spellcheck="false" placeholder="AIza…"></label>
+      <div class="btn-row" style="margin-top:10px"><button class="btn primary" type="button" id="gProbar">Guardar y probar</button><button class="btn" type="button" id="gQuitar">Quitar clave</button></div>
+      <h3>Mapa</h3>
+      <div class="seg" id="gTipo"><button type="button" data-t="roadmap">Google calles</button><button type="button" data-t="satellite">Google satélite</button><button type="button" data-t="osm">OpenStreetMap</button></div>
+      <div class="note" id="gEstado">Sin clave: se usa OpenStreetMap.</div>
+      <details class="small"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Cómo conseguir la clave</summary>
+        <ol style="padding-left:20px">
+          <li>Entra a console.cloud.google.com con tu cuenta y elige el proyecto de Gestión Sindical (o crea uno).</li>
+          <li>Activa la facturación del proyecto (Google pide una tarjeta, pero el uso de un viaje queda dentro de lo gratis).</li>
+          <li>En <i>APIs y servicios → Biblioteca</i>, habilita <b>Map Tiles API</b> y <b>Routes API</b>.</li>
+          <li>En <i>Credenciales → Crear credenciales → Clave de API</i>, copia la clave.</li>
+          <li>Restringe la clave: <i>Sitios web</i> → <code>ggeorgetoledo-collab.github.io/*</code>, y <i>Restringir clave</i> a Map Tiles API y Routes API.</li>
+          <li>Recomendado: en <i>Cuotas</i> pon un límite diario (por ejemplo 3.000 trozos de mapa y 300 rutas) para no pasar nunca de lo gratis.</li>
+          <li>Pega la clave aquí y toca <b>Guardar y probar</b>. Si estás en un grupo, se comparte sola con los demás teléfonos.</li>
+        </ol>
+      </details>
     </div>
     <div class="card">
       <h2>Ajustes</h2>
@@ -421,6 +447,14 @@ let RUTAS = {};
 try{ RUTAS = JSON.parse(localStorage.getItem(RKEY)) || {}; }catch(e){ RUTAS = {}; }
 function guardar(local){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast('No se pudo guardar en el teléfono', 'bad'); } if(!local && window.programarSync) window.programarSync(); }
 function guardarRutas(){ try{ localStorage.setItem(RKEY, JSON.stringify(RUTAS)); }catch(e){ RUTAS = {}; } }
+/* Rutas de Google: se guardan como máximo 30 días (lo que permiten sus condiciones) y solo se dibujan sobre el mapa de Google */
+const RGKEY = 'ra_rutas_g', DIAS30 = 30 * 864e5;
+let RUTAS_G = {};
+try{ RUTAS_G = JSON.parse(localStorage.getItem(RGKEY)) || {}; }catch(e){ RUTAS_G = {}; }
+Object.keys(RUTAS_G).forEach(k => { if(!RUTAS_G[k] || Date.now() - RUTAS_G[k].t > DIAS30) delete RUTAS_G[k]; });
+function guardarRutasG(){ try{ localStorage.setItem(RGKEY, JSON.stringify(RUTAS_G)); }catch(e){} }
+let baseGoogle = false;
+const infoVis = p => (baseGoogle && p.ig) ? p.ig : p.info;
 try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
 
 const rutaParadas = () => D.paradas.filter(p => p.enRuta && p.lat != null);
@@ -428,12 +462,12 @@ const conCoord = p => p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(
 const legKey = (a, b) => [a.lat.toFixed(5), a.lng.toFixed(5), b.lat.toFixed(5), b.lng.toFixed(5)].join(',');
 function piernas(){
   const r = rutaParadas(), out = [];
-  for(let i = 0; i < r.length - 1; i++){ const k = legKey(r[i], r[i+1]); out.push({ a:r[i], b:r[i+1], k, info:RUTAS[k] || null }); }
+  for(let i = 0; i < r.length - 1; i++){ const k = legKey(r[i], r[i+1]); out.push({ a:r[i], b:r[i+1], k, info:RUTAS[k] || null, ig:RUTAS_G[k] || null }); }
   return out;
 }
 function totales(){
   const ps = piernas(); let m = 0, s = 0, faltan = 0;
-  ps.forEach(p => { if(p.info){ m += p.info.m; s += p.info.s; } else { m += hav([p.a.lat,p.a.lng],[p.b.lat,p.b.lng]); faltan++; } });
+  ps.forEach(p => { const I = infoVis(p); if(I){ m += I.m; s += I.s; } else { m += hav([p.a.lat,p.a.lng],[p.b.lat,p.b.lng]); faltan++; } });
   return { m, s, faltan, n:ps.length };
 }
 
@@ -466,7 +500,7 @@ function ir(v){
   if(v === 'paradas') pintarLista();
   if(v === 'mapa') abrirMapa();
   if(v === 'sinsenal') revisarCache();
-  if(v === 'respaldo'){ $('#optOscuro').checked = document.documentElement.getAttribute('data-theme') === 'dark'; $('#optDespierta').checked = leerOpt('ra_despierta') === '1'; }
+  if(v === 'respaldo'){ pintarGoogleUI(); $('#optOscuro').checked = document.documentElement.getAttribute('data-theme') === 'dark'; $('#optDespierta').checked = leerOpt('ra_despierta') === '1'; }
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) ir(g.dataset.go); });
@@ -518,7 +552,7 @@ function pintarLista(){
     let leg = '';
     if(p.enRuta && idx[p.id] && idx[p.id] < r.length && !q && filtro !== 'otras'){
       const L = legs[p.id + '>' + r[idx[p.id]].id];
-      if(L) leg = '<div class="st-leg">↓ ' + (L.info ? fmtKm(L.info.m) + ' · ' + fmtH(L.info.s) : '≈ ' + fmtKm(hav([L.a.lat,L.a.lng],[L.b.lat,L.b.lng])) + ' en línea recta') + '</div>';
+      if(L) leg = '<div class="st-leg">↓ ' + (infoVis(L) ? fmtKm(infoVis(L).m) + ' · ' + fmtH(infoVis(L).s) : '≈ ' + fmtKm(hav([L.a.lat,L.a.lng],[L.b.lat,L.b.lng])) + ' en línea recta') + '</div>';
     }
     return '<div class="st"><div class="st-n ' + (p.visitado ? 'vis' : (idx[p.id] ? '' : 'off')) + '">' + esc(num) + '</div>' +
       '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + (p.visitado ? ' <span class="chip ok">visitada</span>' : '') + '</div><div class="st-s">' + esc(sub || TIPOS[p.tipo]) + '</div></div>' +
@@ -665,9 +699,152 @@ async function calcularRuta(forzar){
   if(vista === 'inicio') pintarInicio(); if(vista === 'paradas') pintarLista();
   if(forzar) toast(falla ? falla + ' tramo(s) no se pudieron calcular; quedan en línea recta' : 'Ruta recalculada', falla ? 'bad' : 'ok');
   if(pendiente){ pendiente = false; calcularRuta(); }
+  calcularRutaGoogle(forzar);
 }
 $('#btnRecalc').onclick = () => calcularRuta(true);
 window.addEventListener('online', () => calcularRuta());
+
+/* ---------- Google Maps: mapa base (Map Tiles API) y rutas (Routes API) ----------
+   Con clave y con señal: mapa y rutas de Google. Sin clave o sin señal: OpenStreetMap.
+   Los trozos de mapa de Google no se guardan en el teléfono (lo prohíben sus condiciones). */
+const GK = () => (leerOpt('ra_gkey') || '').trim();
+const tipoMapa = () => leerOpt('ra_mapa') || 'roadmap';
+let capaBase = null, gEstado = { ok:null, msg:'' }, tCopy = null;
+function capaOSM(){ return L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:19, maxNativeZoom:18, attribution:'© OpenStreetMap' }); }
+async function sesionGoogle(tipo){
+  let ses = null; try{ ses = JSON.parse(leerOpt('ra_gses')); }catch(e){}
+  if(ses && ses.t === tipo && ses.k === GK().slice(-6) && Date.now() < ses.e - 3600e3) return ses;
+  const r = await fetch('https://tile.googleapis.com/v1/createSession?key=' + encodeURIComponent(GK()), { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ mapType:tipo, language:'es-419', region:'CL' }) });
+  const j = await r.json().catch(() => ({}));
+  if(!r.ok || !j.session) throw new Error(mensajeGoogle(j, r.status, 'Map Tiles API'));
+  ses = { s:j.session, e:Number(j.expiry) * 1000 || Date.now() + 7 * 864e5, t:tipo, k:GK().slice(-6) };
+  escribirOpt('ra_gses', JSON.stringify(ses));
+  return ses;
+}
+function mensajeGoogle(j, st, api){
+  const m = (j && j.error && (j.error.message || j.error.status)) || '';
+  if(/billing/i.test(m)) return 'Falta activar la facturación en el proyecto de Google Cloud.';
+  if(/not been used|disabled|not enabled|SERVICE_DISABLED/i.test(m)) return 'Falta habilitar ' + api + ' en el proyecto de Google Cloud.';
+  if(/referer|referrer|blocked|API_KEY_HTTP/i.test(m)) return 'La clave no permite este sitio: agrega ggeorgetoledo-collab.github.io/* en sus restricciones.';
+  if(/API key not valid|API_KEY_INVALID|invalid/i.test(m)) return 'La clave no es válida: revisa que esté completa.';
+  if(st === 429 || /quota|RESOURCE_EXHAUSTED/i.test(m)) return 'Se alcanzó el límite diario de Google: vuelve a OpenStreetMap hasta mañana.';
+  return m ? 'Google respondió: ' + m : 'No se pudo conectar con Google (' + st + ').';
+}
+async function aplicarBase(){
+  if(!map) return;
+  const quiere = GK() && tipoMapa() !== 'osm' && navigator.onLine;
+  let nueva = null, google = false;
+  if(quiere){
+    try{
+      const ses = await sesionGoogle(tipoMapa());
+      const sat = tipoMapa() === 'satellite';
+      nueva = L.tileLayer('https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=' + ses.s + '&key=' + encodeURIComponent(GK()), { maxZoom:21, maxNativeZoom:sat ? 20 : 21, attribution:'' });
+      google = true; gEstado = { ok:true, msg:'' };
+    }catch(e){ gEstado = { ok:false, msg:e.message }; toast('Google Maps: ' + e.message, 'bad'); }
+  }
+  if(!nueva) nueva = capaOSM();
+  if(capaBase) map.removeLayer(capaBase);
+  capaBase = nueva.addTo(map); capaBase.bringToBack();
+  const cambio = baseGoogle !== google;
+  baseGoogle = google;
+  $('#gAttr').classList.toggle('hidden', !google); $('#gAttr').classList.toggle('sat', google && tipoMapa() === 'satellite');
+  map.attributionControl.setPrefix(google ? false : '<a href="https://leafletjs.com" target="_blank" rel="noopener">Leaflet</a>');
+  if(google) pedirCopyright();
+  if(cambio){ pintarMapa(); if(vista === 'inicio') pintarInicio(); if(vista === 'paradas') pintarLista(); }
+  if(vista === 'respaldo') pintarGoogleUI();
+}
+function pedirCopyright(){
+  clearTimeout(tCopy);
+  tCopy = setTimeout(async () => {
+    try{
+      const ses = JSON.parse(leerOpt('ra_gses')), b = map.getBounds();
+      const u = 'https://tile.googleapis.com/tile/v1/viewport?session=' + ses.s + '&key=' + encodeURIComponent(GK()) + '&zoom=' + Math.round(map.getZoom()) + '&north=' + b.getNorth().toFixed(5) + '&south=' + b.getSouth().toFixed(5) + '&east=' + b.getEast().toFixed(5) + '&west=' + b.getWest().toFixed(5);
+      const j = await (await fetch(u)).json();
+      $('#gCopy').textContent = j.copyright || 'Datos del mapa © Google';
+    }catch(e){ $('#gCopy').textContent = 'Datos del mapa © Google'; }
+  }, 800);
+}
+window.addEventListener('online', () => aplicarBase());
+window.addEventListener('offline', () => aplicarBase());
+
+function decodificar(str){
+  const out = []; let i = 0, lat = 0, lng = 0;
+  while(i < str.length){
+    for(const k of [0, 1]){
+      let b, sh = 0, r = 0;
+      do{ b = str.charCodeAt(i++) - 63; r |= (b & 0x1f) << sh; sh += 5; }while(b >= 0x20);
+      const d = (r & 1) ? ~(r >> 1) : (r >> 1);
+      if(k === 0) lat += d; else lng += d;
+    }
+    out.push([+(lat / 1e5).toFixed(5), +(lng / 1e5).toFixed(5)]);
+  }
+  return out;
+}
+const MANIOBRA = { TURN_LEFT:['turn','left'], TURN_RIGHT:['turn','right'], TURN_SLIGHT_LEFT:['turn','slight left'], TURN_SLIGHT_RIGHT:['turn','slight right'], TURN_SHARP_LEFT:['turn','sharp left'], TURN_SHARP_RIGHT:['turn','sharp right'],
+  UTURN_LEFT:['turn','uturn'], UTURN_RIGHT:['turn','uturn'], STRAIGHT:['continue','straight'], RAMP_LEFT:['on ramp','left'], RAMP_RIGHT:['on ramp','right'], MERGE:['merge',''], FORK_LEFT:['fork','left'], FORK_RIGHT:['fork','right'],
+  ROUNDABOUT_LEFT:['roundabout',''], ROUNDABOUT_RIGHT:['roundabout',''], DEPART:['depart',''], NAME_CHANGE:['new name','straight'], FERRY:['ferry',''], FERRY_TRAIN:['ferry',''] };
+async function rutaGoogle(a, b){
+  const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
+  try{
+    const r = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', { method:'POST', signal:ctl.signal,
+      headers:{ 'Content-Type':'application/json', 'X-Goog-Api-Key':GK(), 'X-Goog-FieldMask':'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.steps.distanceMeters,routes.legs.steps.startLocation,routes.legs.steps.navigationInstruction' },
+      body:JSON.stringify({ origin:{ location:{ latLng:{ latitude:a[0], longitude:a[1] } } }, destination:{ location:{ latLng:{ latitude:b[0], longitude:b[1] } } }, travelMode:'DRIVE', routingPreference:'TRAFFIC_UNAWARE', languageCode:'es-419', units:'METRIC' }) });
+    const j = await r.json().catch(() => ({}));
+    if(!r.ok) throw Object.assign(new Error(mensajeGoogle(j, r.status, 'Routes API')), { google:true });
+    const rt = j.routes && j.routes[0]; if(!rt) return null;
+    const st = [];
+    (rt.legs || []).forEach(l => (l.steps || []).forEach(x => {
+      const ni = x.navigationInstruction || {}, mm = MANIOBRA[ni.maneuver] || ['continue', 'straight'], ll = x.startLocation && x.startLocation.latLng;
+      if(!ll) return;
+      st.push({ t:mm[0], m:mm[1], n:'', x:0, f:mm[0] === 'ferry' ? 1 : 0, txt:ni.instructions ? ni.instructions.replace(/\n/g, ' · ') : '', l:[+ll.latitude.toFixed(5), +ll.longitude.toFixed(5)], d:x.distanceMeters || 0 });
+    }));
+    st.push({ t:'arrive', m:'', n:'', x:0, f:0, txt:'', l:[+b[0].toFixed(5), +b[1].toFixed(5)], d:0 });
+    return { m:rt.distanceMeters || 0, s:parseInt(rt.duration, 10) || 0, g:decodificar(rt.polyline.encodedPolyline), st, t:Date.now() };
+  }finally{ clearTimeout(t); }
+}
+let calcG = false;
+async function calcularRutaGoogle(forzar){
+  if(calcG || !GK() || tipoMapa() === 'osm' || !navigator.onLine) return;
+  calcG = true;
+  let falla = 0, msg = '';
+  for(const p of piernas().filter(p => forzar || !p.ig)){
+    try{ const g = await rutaGoogle([p.a.lat, p.a.lng], [p.b.lat, p.b.lng]); if(!g){ falla++; continue; } RUTAS_G[p.k] = g; guardarRutasG(); if(baseGoogle) pintarMapa(); }
+    catch(e){ falla++; if(e.google){ msg = e.message; break; } }
+  }
+  const vivas = new Set(piernas().map(p => p.k)); Object.keys(RUTAS_G).forEach(k => { if(!vivas.has(k)) delete RUTAS_G[k]; }); guardarRutasG();
+  calcG = false;
+  if(msg){ gEstado = { ok:false, msg }; toast('Rutas de Google: ' + msg, 'bad'); }
+  if(vista === 'inicio') pintarInicio(); if(vista === 'paradas') pintarLista(); if(vista === 'respaldo') pintarGoogleUI();
+}
+function pintarGoogleUI(){
+  const k = GK();
+  if(document.activeElement !== $('#gKey')) $('#gKey').value = k;
+  [...$('#gTipo').children].forEach(b => b.classList.toggle('active', b.dataset.t === (k ? tipoMapa() : 'osm')));
+  const e = $('#gEstado'), n = piernas().length, hechos = piernas().filter(p => p.ig).length;
+  if(!k){ e.className = 'note'; e.textContent = 'Sin clave: se usa OpenStreetMap.'; return; }
+  if(gEstado.ok === false){ e.className = 'note warn'; e.textContent = gEstado.msg; return; }
+  if(tipoMapa() === 'osm'){ e.className = 'note'; e.textContent = 'Clave guardada. Elegiste OpenStreetMap.'; return; }
+  if(!navigator.onLine){ e.className = 'note warn'; e.textContent = 'Sin señal: se usa OpenStreetMap hasta que vuelva la conexión.'; return; }
+  e.className = 'note ok'; e.textContent = 'Google Maps activo. Rutas de Google: ' + hechos + ' de ' + n + ' tramos.';
+}
+$('#gProbar').onclick = async () => {
+  const k = $('#gKey').value.trim();
+  if(!/^AIza[\w-]{20,}$/.test(k)){ toast('Esa no parece una clave de Google (empieza con AIza…)', 'bad'); return; }
+  escribirOpt('ra_gkey', k); escribirOpt('ra_gses', 'null');
+  if(tipoMapa() === 'osm') escribirOpt('ra_mapa', 'roadmap');
+  gEstado = { ok:null, msg:'' };
+  $('#gEstado').className = 'note'; $('#gEstado').textContent = 'Probando la clave…';
+  try{
+    await sesionGoogle(tipoMapa());
+    const prueba = await rutaGoogle([-39.8174, -73.2426], [-39.8142, -73.2459]);
+    if(!prueba) throw new Error('Routes API no devolvió ruta.');
+    gEstado = { ok:true, msg:'' }; toast('La clave funciona: mapa y rutas de Google activados', 'ok');
+    if(map) aplicarBase(); calcularRutaGoogle(true); window.programarSync && window.programarSync();
+  }catch(e){ gEstado = { ok:false, msg:e.message }; }
+  pintarGoogleUI();
+};
+$('#gQuitar').onclick = () => { escribirOpt('ra_gkey', ''); escribirOpt('ra_gses', 'null'); RUTAS_G = {}; guardarRutasG(); gEstado = { ok:null, msg:'' }; if(map) aplicarBase(); pintarGoogleUI(); toast('Clave quitada: vuelves a OpenStreetMap', ''); };
+$('#gTipo').onclick = e => { const b = e.target.closest('button'); if(!b) return; if(b.dataset.t !== 'osm' && !GK()){ toast('Primero pega tu clave de Google', 'bad'); $('#gKey').focus(); return; } escribirOpt('ra_mapa', b.dataset.t); gEstado = { ok:null, msg:'' }; if(map) aplicarBase(); calcularRutaGoogle(); pintarGoogleUI(); };
 
 /* ---------- mapa ---------- */
 let map = null, capaRuta = null, capaPins = null, yo = null, yoCirc = null, siguiendo = false;
@@ -675,7 +852,8 @@ function abrirMapa(){
   if(!window.L){ $('#mapCard').innerHTML = '<div class="mc-main"><div class="mc-t">El mapa no cargó</div><div class="mc-s">Abre la app una vez con internet para que quede guardado.</div></div>'; return; }
   if(!map){
     map = L.map('map', { zoomControl:false, attributionControl:true, zoomSnap:0.25 }).setView([-44.5, -72.5], 6);
-    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:18, attribution:'© OpenStreetMap' }).addTo(map);
+    aplicarBase();
+    map.on('moveend', () => { if(baseGoogle) pedirCopyright(); });
     capaRuta = L.layerGroup().addTo(map); capaPins = L.layerGroup().addTo(map);
     map.on('dragstart', () => { if(siguiendo){ siguiendo = false; marcarSeguir(); } });
     map.on('contextmenu', e => menuMapa(e.latlng));
@@ -697,7 +875,8 @@ function pintarMapa(){
   if(!map) return;
   capaRuta.clearLayers(); capaPins.clearLayers();
   piernas().forEach(p => {
-    if(p.info) L.polyline(p.info.g, { color:'#16201b', weight:8, opacity:.9 }).addTo(capaRuta), L.polyline(p.info.g, { color:'#2E7553', weight:5 }).addTo(capaRuta);
+    const I = infoVis(p);
+    if(I) L.polyline(I.g, { color:'#16201b', weight:8, opacity:.9 }).addTo(capaRuta), L.polyline(I.g, { color:baseGoogle && p.ig ? '#2a68d1' : '#2E7553', weight:5 }).addTo(capaRuta);
     else L.polyline([[p.a.lat,p.a.lng],[p.b.lat,p.b.lng]], { color:'#2E7553', weight:4, dashArray:'8 8' }).addTo(capaRuta);
   });
   const r = rutaParadas(), sig = siguiente();
@@ -996,6 +1175,7 @@ function pasosCompactos(rt){
   return out;
 }
 function textoPaso(s){
+  if(s.txt) return s.txt;
   const lado = LADO[s.m] || '', por = s.n ? ' por ' + s.n : '';
   if(s.f) return 'Toma el ferry' + (s.n ? ' ' + s.n : '');
   switch(s.t){
@@ -1026,6 +1206,7 @@ function iconoPaso(s){
     'sharp left':'<path d="M30 8v20L12 40M12 30v10h10"/>', 'sharp right':'<path d="M18 8v20l18 12M36 30v10H26"/>', uturn:'<path d="M18 42V20a8 8 0 0 1 16 0v10M26 24l8 8 8-8"/>' };
   return f(R[s.m] || R.straight);
 }
+const minus = t => t ? t.charAt(0).toLowerCase() + t.slice(1) : t;
 function fmtDistNav(m){ if(m >= 1000) return (m / 1000).toLocaleString('es-CL', { maximumFractionDigits:m >= 10000 ? 0 : 1 }) + ' km'; if(m >= 100) return Math.round(m / 50) * 50 + ' m'; return Math.max(10, Math.round(m / 10) * 10) + ' m'; }
 function decirDist(m){ if(m >= 1000){ const k = Math.round(m / 100) / 10; return k === 1 ? '1 kilómetro' : String(k).replace('.', ',') + ' kilómetros'; } return (Math.round(m / 50) * 50 || 50) + ' metros'; }
 
@@ -1054,13 +1235,14 @@ function prepararRuta(g, st, m, s, origen){
 async function rutaDesde(pos, dest){
   try{
     if(!navigator.onLine) throw 0;
+    if(baseGoogle){ try{ const g = await rutaGoogle(pos, [dest.lat, dest.lng]); if(g) return prepararRuta(g.g, g.st, g.m, g.s, 'vivo'); }catch(e){} }
     const rt = await enrutar(pos, [dest.lat, dest.lng], true);
     if(!rt) throw 0;
     return prepararRuta(rt.geometry.coordinates.map(c => [c[1], c[0]]), pasosCompactos(rt), rt.distance, rt.duration, 'vivo');
   }catch(e){
     // Sin señal: tramo guardado que termina en este destino
-    const L = piernas().find(p => p.b.id === dest.id && p.info && p.info.st);
-    if(L) return prepararRuta(L.info.g, L.info.st, L.info.m, L.info.s, 'guardada');
+    const Lg = piernas().find(p => p.b.id === dest.id && p.info && p.info.st);
+    if(Lg) return prepararRuta(Lg.info.g, Lg.info.st, Lg.info.m, Lg.info.s, 'guardada');
     return null;
   }
 }
@@ -1148,11 +1330,11 @@ function navPos(pos){
   $('#nvInstr').textContent = textoPaso(s);
   const sig = k >= 0 ? r.pasos[k + 1] : null;
   const lu = $('#nvLuego');
-  if(sig && sig.t !== 'arrive' && sig.a - s.a < 400){ lu.textContent = 'Luego: ' + textoPaso(sig).toLowerCase(); lu.classList.remove('hidden'); } else lu.classList.add('hidden');
+  if(sig && sig.t !== 'arrive' && sig.a - s.a < 400){ lu.textContent = 'Luego: ' + minus(textoPaso(sig)); lu.classList.remove('hidden'); } else lu.classList.add('hidden');
   // Voz: a 1 km (si el tramo es largo), a 300 m y al llegar a la maniobra
   const ds = nav.dichos[k] || (nav.dichos[k] = {});
-  if(!ds.lejos && falta > 700 && falta < 1300 && s.a - (r.pasos[k-1] ? r.pasos[k-1].a : 0) > 2000){ ds.lejos = 1; hablar('En ' + decirDist(falta) + ', ' + textoPaso(s).toLowerCase()); }
-  else if(!ds.cerca && falta <= 320 && falta > 70){ ds.cerca = 1; hablar('En ' + decirDist(falta) + ', ' + textoPaso(s).toLowerCase()); }
+  if(!ds.lejos && falta > 700 && falta < 1300 && s.a - (r.pasos[k-1] ? r.pasos[k-1].a : 0) > 2000){ ds.lejos = 1; hablar('En ' + decirDist(falta) + ', ' + minus(textoPaso(s))); }
+  else if(!ds.cerca && falta <= 320 && falta > 70){ ds.cerca = 1; hablar('En ' + decirDist(falta) + ', ' + minus(textoPaso(s))); }
   else if(!ds.ahora && falta <= 45){ ds.ahora = 1; hablar(textoPaso(s)); }
   // Resumen: llegada estimada, tiempo y distancia restantes
   const resta = Math.max(0, r.m - pr.a), seg = r.s ? r.s * resta / r.m : resta / 13;
@@ -1354,7 +1536,7 @@ async function gfetch(url, opts){
   return r;
 }
 const DRV = 'https://www.googleapis.com/drive/v3/files', UPL = 'https://www.googleapis.com/upload/drive/v3/files';
-const paquete = () => ({ app:'ruta-austral', v:2, nombre:G.nombre || 'Viaje', paradas:D.paradas, borradas:D.borradas, editado:Date.now(), por:G.email || '' });
+const paquete = () => ({ app:'ruta-austral', v:2, nombre:G.nombre || 'Viaje', paradas:D.paradas, borradas:D.borradas, editado:Date.now(), por:G.email || '', gkey:GK() || undefined });
 async function subir(){ await gfetch(UPL + '/' + G.fileId + '?uploadType=media', { method:'PATCH', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify(paquete()) }); }
 async function bajar(){ return (await gfetch(DRV + '/' + G.fileId + '?alt=media&supportsAllDrives=true')).json(); }
 
@@ -1394,9 +1576,10 @@ async function sincronizar(o){
   try{
     const rem = await bajar();
     if(rem && rem.nombre && rem.nombre !== G.nombre) G.nombre = rem.nombre;
+    if(rem && rem.gkey && !GK()){ escribirOpt('ra_gkey', rem.gkey); aplicarBase(); calcularRutaGoogle(); toast('El grupo compartió la clave de Google Maps', 'ok'); }
     const r = fusionar(rem || {});
     guardar(true);
-    if(r.cambioRemoto || sync.sucio) await subir();
+    if(r.cambioRemoto || sync.sucio || (GK() && rem.gkey !== GK())) await subir();
     sync.st = 'ok'; sync.auth = false; sync.msg = ''; sync.at = Date.now(); sync.sucio = false; G.at = sync.at; G.sucio = false; guardarG();
     if(r.cambioLocal){ refrescar(); calcularRuta(); if(!o.silencioso) toast('Viaje actualizado con los cambios del grupo', 'ok'); }
     else if(o.interactivo && !o.silencioso) toast('Todo al día', 'ok');
