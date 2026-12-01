@@ -250,7 +250,8 @@ body.vmapa .map-wrap{ top:0; }
 .sg:last-child{ border-bottom:none; }
 .sg:hover, .sg:focus{ background:var(--bg); }
 .sg-i{ width:34px; height:34px; flex:none; border-radius:50%; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:700; }
-.sg-t{ font-weight:700; } .sg-s{ color:var(--dim); font-size:.8rem; }
+.sg-t{ font-weight:700; }
+.sg-fuente{ padding:6px 14px 8px; font-size:.75rem; color:var(--dim); text-align:right; } .sg-fuente b{ font-family:Arial, sans-serif; color:#5f6368; } .sg-s{ color:var(--dim); font-size:.8rem; }
 .cats{ display:flex; gap:8px; overflow-x:auto; padding:8px 2px 4px; scrollbar-width:none; }
 .cats::-webkit-scrollbar{ display:none; }
 .cat{ flex:none; display:flex; align-items:center; gap:6px; height:36px; padding:0 14px; border-radius:999px; border:2px solid var(--ink); background:var(--card); color:var(--text); font:inherit; font-weight:700; font-size:.88rem; cursor:pointer; box-shadow:1px 2px 0 var(--ink); white-space:nowrap; }
@@ -1446,23 +1447,40 @@ function sugerir(){
   box.innerHTML = html; box.classList.remove('hidden');
   clearTimeout(bqT);
   if(q.length < 3) return;
-  bqT = setTimeout(async () => {
-    const n = ++bqN;
-    if(!navigator.onLine){ $('#sgWeb').innerHTML = '<div class="sg"><div class="sg-i">⚠</div><div class="sg-s">Sin conexión: solo busco en tu viaje</div></div>'; return; }
+  bqT = setTimeout(() => buscarWeb(q), 700);
+}
+// Lugares: con la clave y el mapa de Google se usa Google Places; si no, OpenStreetMap (Nominatim)
+async function buscarWeb(q){
+  const n = ++bqN, caja = () => n === bqN && $('#sgWeb');
+  if(!navigator.onLine){ if(caja()) $('#sgWeb').innerHTML = '<div class="sg"><div class="sg-i">⚠</div><div class="sg-s">Sin conexión: solo busco en tu viaje</div></div>'; return; }
+  const c = map ? map.getCenter() : { lat:-44.5, lng:-72.5 };
+  let res = null, fuente = 'osm', aviso = '';
+  if(GK() && baseGoogle){
     try{
-      const c = map ? map.getCenter() : { lat:-44.5, lng:-72.5 };
+      const r = await fetch('https://places.googleapis.com/v1/places:searchText', { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Goog-Api-Key':GK(), 'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName' },
+        body:JSON.stringify({ textQuery:q, languageCode:'es', regionCode:'CL', pageSize:8, locationBias:{ circle:{ center:{ latitude:c.lat, longitude:c.lng }, radius:50000 } } }) });
+      const j = await r.json();
+      if(!r.ok) throw new Error((j.error && j.error.message) || ('error ' + r.status));
+      res = (j.places || []).map(x => ({ nombre:(x.displayName && x.displayName.text) || q, det:[x.primaryTypeDisplayName && x.primaryTypeDisplayName.text, x.formattedAddress].filter(Boolean).join(' · '), lat:x.location.latitude, lng:x.location.longitude }));
+      fuente = 'google';
+    }catch(e){ aviso = /not been used|disabled|PERMISSION|blocked/i.test(e.message) ? 'Google Places no está activado para tu clave: busco en OpenStreetMap' : 'Google no respondió: busco en OpenStreetMap'; }
+  }
+  if(!res){
+    try{
       const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=es&countrycodes=cl,ar&q=' + encodeURIComponent(q) + '&viewbox=' + (c.lng - 4) + ',' + (c.lat + 4) + ',' + (c.lng + 4) + ',' + (c.lat - 4);
-      const res = await (await fetch(u)).json();
-      if(n !== bqN || !$('#sgWeb')) return;
-      bqWeb = res.map(x => ({ nombre:x.name || x.display_name.split(',')[0], det:x.display_name.split(',').slice(1, 4).join(',').trim(), lat:+x.lat, lng:+x.lon }));
-      $('#sgWeb').innerHTML = bqWeb.length ? bqWeb.map((x, i) => '<div class="sg" tabindex="0" data-sw="' + i + '"><div class="sg-i">📍</div><div><div class="sg-t">' + esc(x.nombre) + '</div><div class="sg-s">' + esc(x.det) + '</div></div></div>').join('') : '<div class="sg"><div class="sg-i">∅</div><div class="sg-s">No encontré lugares con ese nombre</div></div>';
-    }catch(e){ if(n === bqN && $('#sgWeb')) $('#sgWeb').innerHTML = '<div class="sg"><div class="sg-i">⚠</div><div class="sg-s">No se pudo buscar lugares ahora</div></div>'; }
-  }, 450);
+      res = (await (await fetch(u)).json()).map(x => ({ nombre:x.name || x.display_name.split(',')[0], det:x.display_name.split(',').slice(1, 4).join(',').trim(), lat:+x.lat, lng:+x.lon }));
+    }catch(e){ if(caja()) $('#sgWeb').innerHTML = '<div class="sg"><div class="sg-i">⚠</div><div class="sg-s">No se pudo buscar lugares ahora</div></div>'; return; }
+  }
+  if(!caja()) return;
+  bqWeb = res;
+  $('#sgWeb').innerHTML = (aviso ? '<div class="sg"><div class="sg-i">ⓘ</div><div class="sg-s">' + esc(aviso) + '</div></div>' : '') +
+    (res.length ? res.map((x, i) => '<div class="sg" tabindex="0" data-sw="' + i + '"><div class="sg-i">📍</div><div><div class="sg-t">' + esc(x.nombre) + '</div><div class="sg-s">' + esc(x.det) + '</div></div></div>').join('') : '<div class="sg"><div class="sg-i">∅</div><div class="sg-s">No encontré lugares con ese nombre' + (fuente === 'osm' && !GK() ? '. Con tu clave de Google la búsqueda encuentra mucho más.' : '') + '</div></div>') +
+    '<div class="sg-fuente">' + (fuente === 'google' ? 'Resultados de <b>Google</b>' : 'Resultados de OpenStreetMap') + '</div>';
 }
 let bqWeb = [];
 $('#bqIn').addEventListener('input', sugerir);
 $('#bqIn').addEventListener('focus', () => { if($('#bqIn').value.trim()) sugerir(); });
-$('#bqIn').addEventListener('keydown', e => { if(e.key === 'Enter'){ const f = $('#bqSug .sg[data-sp], #bqSug .sg[data-sw]'); if(f) f.click(); } if(e.key === 'Escape') cerrarBusqueda(); });
+$('#bqIn').addEventListener('keydown', e => { if(e.key === 'Enter'){ const f = $('#bqSug .sg[data-sw]') || $('#bqSug .sg[data-sp]'); if(f) f.click(); else { const q = $('#bqIn').value.trim(); if(q.length >= 2){ clearTimeout(bqT); buscarWeb(q); } } } if(e.key === 'Escape') cerrarBusqueda(); });
 function cerrarBusqueda(){ $('#bqSug').classList.add('hidden'); $('#bqIn').blur(); }
 $('#bqX').onclick = () => { $('#bqIn').value = ''; sugerir(); quitarLugarTemp(); if(hojaModo.tipo === 'lugar'){ hojaModo = { tipo:'viaje' }; pintarHoja(); } };
 $('#bqSug').onclick = e => {
