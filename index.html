@@ -158,6 +158,20 @@ textarea{ min-height:110px; resize:vertical; }
 .pin.off{ background:#fff; color:#16201b; width:30px; height:30px; font-size:15px; }
 .pin.vis{ background:#ffcf33; color:#16201b; }
 .pin.next{ outline:3px solid #2a68d1; outline-offset:2px; }
+/* Rueda de opciones (mantener presionada una parada) */
+.rueda{ position:absolute; inset:0; z-index:700; background:rgba(15,18,25,0); transition:background .15s; touch-action:none; }
+.rueda.on{ background:rgba(15,18,25,0.35); }
+.r-centro{ position:absolute; transform:translate(-50%,-50%); width:64px; height:64px; border-radius:50%; border:3px solid #16201b; background:#fff; box-shadow:3px 3px 0 #16201b; display:flex; align-items:center; justify-content:center; }
+.r-centro span{ position:absolute; bottom:calc(100% + 112px); left:50%; transform:translateX(-50%); white-space:nowrap; max-width:80vw; overflow:hidden; text-overflow:ellipsis; background:#16201b; color:#fff; font-weight:700; font-size:.92rem; padding:5px 12px; border-radius:999px; }
+.r-centro::after{ content:''; width:10px; height:10px; border-radius:50%; background:#16201b; }
+.r-op{ position:absolute; transform:translate(-50%,-50%) translate(var(--dx),var(--dy)) scale(.3); opacity:0; border:none; background:none; padding:0; display:flex; flex-direction:column; align-items:center; gap:3px; cursor:pointer; font:inherit; color:#fff; transition:transform .18s cubic-bezier(.3,1.4,.5,1) var(--d), opacity .12s var(--d); }
+.rueda.on .r-op{ transform:translate(-50%,-50%); opacity:1; }
+.r-b{ width:56px; height:56px; border-radius:50%; border:2.5px solid #16201b; box-shadow:2px 2px 0 #16201b; display:flex; align-items:center; justify-content:center; transition:transform .08s; }
+.r-b svg{ width:26px; height:26px; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.r-t{ font-size:.74rem; font-weight:700; background:#16201b; color:#fff; padding:1px 8px; border-radius:999px; white-space:nowrap; }
+.r-op.hot .r-b{ transform:scale(1.22); box-shadow:0 0 0 4px #fff, 3px 3px 0 4px #16201b; }
+.r-op.hot .r-t{ background:#fff; color:#16201b; transform:translateY(7px); }
+@media (prefers-reduced-motion: reduce){ .r-op{ transition:none; } }
 .me{ width:20px; height:20px; border-radius:50%; background:#2a68d1; border:3px solid #fff; box-shadow:0 0 0 2px #16201b; }
 
 /* Modal y avisos */
@@ -632,8 +646,16 @@ function pintarMapa(){
     if(n){ const k = ck(p); if(hecho[k]) return; hecho[k] = 1; if(mismo[k].length > 1) n = mismo[k].join('·'); }
     const cls = 'pin' + (n ? '' : ' off') + (p.visitado ? ' vis' : '') + (sig === p ? ' next' : '');
     const ic = L.divIcon({ className:'', html:'<div class="' + cls + '">' + esc(n || LETRA[p.tipo] || '•') + '</div>', iconSize:[34,34], iconAnchor:[17,17] });
-    const m = L.marker([p.lat, p.lng], { icon:ic, title:p.nombre }).addTo(capaPins);
-    m.on('click', ev => { L.DomEvent.stopPropagation(ev); ver(p.id); });
+    const mueve = moviendo === p.id;
+    const m = L.marker([p.lat, p.lng], { icon:ic, title:p.nombre, draggable:mueve, zIndexOffset:mueve ? 2000 : 0 }).addTo(capaPins);
+    if(mueve){
+      m.on('dragend', () => { const ll = m.getLatLng(); p.lat = +ll.lat.toFixed(6); p.lng = +ll.lng.toFixed(6); tocar(p); guardar(); calcularRuta(); toast('Nueva ubicación guardada', 'ok'); });
+    } else {
+      const el = m.getElement();
+      el.addEventListener('pointerdown', ev => { if(ev.button > 0) return; ev.preventDefault(); ev.stopPropagation(); abrirRueda(p, ev); });
+      el.addEventListener('click', ev => ev.stopPropagation());
+      el.addEventListener('contextmenu', ev => ev.preventDefault());
+    }
   });
   pintarTarjeta();
 }
@@ -641,8 +663,95 @@ function encuadrar(){ const pts = D.paradas.filter(conCoord).map(p => [p.lat, p.
 $('#btnTodo').onclick = () => { siguiendo = false; marcarSeguir(); encuadrar(); };
 $('#btnSeguir').onclick = () => { siguiendo = !siguiendo; marcarSeguir(); if(siguiendo){ if(!watchId) iniciarGPS(); if(miPos) map.setView(miPos, Math.max(map.getZoom(), 13)); } };
 function marcarSeguir(){ $('#btnSeguir').classList.toggle('on', siguiendo); manejarDespierta(); }
+/* ---------- rueda de opciones de una parada ----------
+   Como el teclado de Android: mantener presionada la parada, deslizar hasta la opción y soltar.
+   Con un toque simple la rueda queda abierta y se elige tocando. */
+let moviendo = null, rueda = null;
+const RICO = {
+  nav:'<path d="M3 11l18-8-8 18-2-8z"/>',
+  ver:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M9 8h6M9 12h6M9 16h4"/>',
+  edit:'<path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/>',
+  vis:'<path d="M5 12l5 5 9-10"/>',
+  mov:'<path d="M12 3v18M3 12h18M12 3l-3 3M12 3l3 3M12 21l-3-3M12 21l3-3M3 12l3-3M3 12l3 3M21 12l-3-3M21 12l-3 3"/>',
+  del:'<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13"/>',
+  waze:'<path d="M5 15a7 6 0 1 1 13 1l2 2h-4M9 10h.01M14 10h.01M9.5 13a3 2 0 0 0 4 0"/>'
+};
+function opcionesRueda(p){
+  return [
+    { k:'nav', t:'Navegar', c:'#2E7553', ico:'#fff', fn:() => abrirFuera(gmaps(p)) },
+    { k:'ver', t:'Ficha', c:'#7cc0f5', fn:() => ver(p.id) },
+    { k:'edit', t:'Editar', c:'#ffcf33', fn:() => editar(p.id) },
+    { k:'vis', t:p.visitado ? 'No visitada' : 'Visitada', c:p.visitado ? '#fff' : '#ffcf33', fn:() => { p.visitado = !p.visitado; tocar(p); guardar(); refrescar(); toast(p.visitado ? p.nombre + ': visitada' : p.nombre + ': pendiente', 'ok'); } },
+    { k:'mov', t:'Mover', c:'#fff', fn:() => { moviendo = p.id; map.setView([p.lat, p.lng], Math.max(map.getZoom(), 12)); pintarMapa(); } },
+    { k:'del', t:'Eliminar', c:'#f4b4ae', fn:() => confirmar('Eliminar parada', '¿Eliminar "' + (p.nombre || 'sin nombre') + '" con sus notas y links?', 'Eliminar', () => {
+        borrar(p); guardar(); refrescar(); calcularRuta();
+        toast('Parada eliminada', '', { t:'Deshacer', fn:() => { tocar(p); D.paradas.push(p); ordenar(); guardar(); refrescar(); calcularRuta(); } });
+      }) },
+    { k:'waze', t:'Waze', c:'#b9e6ff', fn:() => abrirFuera(waze(p)) }
+  ];
+}
+function abrirFuera(url){ const a = document.createElement('a'); a.href = url; a.target = '_blank'; a.rel = 'noopener'; document.body.appendChild(a); a.click(); a.remove(); }
+function vibrar(ms){ try{ navigator.vibrate && navigator.vibrate(ms); }catch(e){} }
+function abrirRueda(p, ev){
+  cerrarRueda();
+  const wrap = $('.map-wrap'), box = wrap.getBoundingClientRect();
+  const R = 100, M = R + 40;
+  const pt = map.latLngToContainerPoint([p.lat, p.lng]);
+  const cx = Math.min(Math.max(pt.x, M), box.width - M), cy = Math.min(Math.max(pt.y, M + 24), box.height - M);
+  const ops = opcionesRueda(p), n = ops.length;
+  const el = document.createElement('div'); el.className = 'rueda'; el.setAttribute('role', 'menu'); el.setAttribute('aria-label', 'Opciones de ' + p.nombre);
+  el.innerHTML = '<div class="r-centro" style="left:' + cx + 'px;top:' + cy + 'px"><span>' + esc(p.nombre) + '</span></div>' +
+    ops.map((o, i) => {
+      const a = -Math.PI / 2 + i * 2 * Math.PI / n, x = cx + R * Math.cos(a), y = cy + R * Math.sin(a);
+      return '<button type="button" class="r-op" role="menuitem" data-i="' + i + '" style="left:' + x + 'px;top:' + y + 'px;--dx:' + (cx - x) + 'px;--dy:' + (cy - y) + 'px;--d:' + (i * 18) + 'ms"><span class="r-b" style="background:' + o.c + '"><svg viewBox="0 0 24 24" style="stroke:' + (o.ico || '#16201b') + '">' + RICO[o.k] + '</svg></span><span class="r-t">' + esc(o.t) + '</span></button>';
+    }).join('');
+  wrap.appendChild(el);
+  requestAnimationFrame(() => el.classList.add('on'));
+  map.dragging.disable();
+  vibrar(12);
+  rueda = { el, ops, p, cx, cy, box, x0:ev.clientX, y0:ev.clientY, presionado:true, movio:false, hot:-1 };
+  el.addEventListener('click', e => {
+    const b = e.target.closest('.r-op');
+    if(b) elegir(+b.dataset.i); else if(!rueda || !rueda.presionado) cerrarRueda();
+  });
+}
+function marcar(i){
+  if(!rueda || rueda.hot === i) return;
+  rueda.hot = i;
+  rueda.el.querySelectorAll('.r-op').forEach((b, k) => b.classList.toggle('hot', k === i));
+  if(i >= 0) vibrar(6);
+}
+function elegir(i){ const r = rueda; if(!r) return; const o = r.ops[i]; cerrarRueda(); if(o) o.fn(); }
+function cerrarRueda(){ if(!rueda) return; rueda.el.remove(); rueda = null; if(map) map.dragging.enable(); }
+window.addEventListener('pointermove', e => {
+  if(!rueda || !rueda.presionado) return;
+  const dx = e.clientX - rueda.box.left - rueda.cx, dy = e.clientY - rueda.box.top - rueda.cy;
+  if(Math.hypot(e.clientX - rueda.x0, e.clientY - rueda.y0) > 8) rueda.movio = true;
+  const d = Math.hypot(dx, dy);
+  if(d < 34){ marcar(-1); return; }
+  const n = rueda.ops.length, a = (Math.atan2(dy, dx) + Math.PI / 2 + 2 * Math.PI) % (2 * Math.PI);
+  marcar(Math.round(a / (2 * Math.PI / n)) % n);
+});
+window.addEventListener('pointerup', () => {
+  if(!rueda || !rueda.presionado) return;
+  rueda.presionado = false;
+  if(rueda.movio && rueda.hot >= 0) elegir(rueda.hot);
+  else marcar(-1);
+});
+window.addEventListener('pointercancel', () => { if(rueda && rueda.presionado){ rueda.presionado = false; marcar(-1); } });
+document.addEventListener('keydown', e => { if(e.key === 'Escape') cerrarRueda(); });
+
 function pintarTarjeta(){
-  const sig = siguiente(); if(!$('#mapCard')) return;
+  if(!$('#mapCard')) return;
+  if(moviendo){
+    const p = D.paradas.find(x => x.id === moviendo);
+    if(!p){ moviendo = null; } else {
+      $('#mapCard').innerHTML = '<div class="pin" style="flex:none;transform:none">✥</div><div class="mc-main"><div class="mc-t">Moviendo ' + esc(p.nombre) + '</div><div class="mc-s">Arrastra la parada al lugar correcto</div></div><button class="btn sm primary" type="button" id="mcListo">Listo</button>';
+      $('#mcListo').onclick = () => { moviendo = null; pintarMapa(); };
+      return;
+    }
+  }
+  const sig = siguiente();
   if(!sig){ $('#mapCard').innerHTML = '<div class="mc-main"><div class="mc-t">Sin paradas pendientes</div><div class="mc-s">Toca el mapa para agregar una.</div></div>'; return; }
   const d = miPos ? fmtKm(hav(miPos, [sig.lat, sig.lng])) + ' en línea recta' : 'Activa el GPS para ver la distancia';
   $('#mapCard').innerHTML = '<div class="pin next" style="flex:none">' + (rutaParadas().indexOf(sig) + 1) + '</div><div class="mc-main"><div class="mc-t">' + esc(sig.nombre) + '</div><div class="mc-s">' + esc(d) + '</div></div><a class="btn sm primary" href="' + gmaps(sig) + '" target="_blank" rel="noopener">Navegar</a>';
