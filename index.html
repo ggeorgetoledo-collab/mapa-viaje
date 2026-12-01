@@ -431,6 +431,7 @@ body.navegando.vmapa #toasts{ bottom:calc(120px + env(safe-area-inset-bottom)); 
     </div>
     <div class="card">
       <h2>Ajustes</h2>
+      <p class="dim tiny" style="margin-top:-6px">Versión 14 · 1-dic-2026</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check" style="margin-top:10px"><input type="checkbox" id="optDespierta"> Mantener pantalla encendida mientras sigo el GPS</label>
       <h3>Zona de riesgo</h3>
@@ -1478,11 +1479,16 @@ async function buscarWeb(q){
     '<div class="sg-fuente">' + (fuente === 'google' ? 'Resultados de <b>Google</b>' : 'Resultados de OpenStreetMap') + '</div>';
 }
 let bqWeb = [];
-$('#bqIn').addEventListener('input', sugerir);
+// Algunos teclados de Android no disparan "input" de inmediato: se escuchan también keyup, compositionend y un sondeo mientras el buscador tiene el foco
+let bqUlt = '', bqPoll = null;
+const bqCambio = () => { const v = $('#bqIn').value; if(v !== bqUlt){ bqUlt = v; sugerir(); } };
+['input','keyup','compositionend','change','search'].forEach(ev => $('#bqIn').addEventListener(ev, bqCambio));
+$('#bqIn').addEventListener('focus', () => { clearInterval(bqPoll); bqPoll = setInterval(bqCambio, 400); });
+$('#bqIn').addEventListener('blur', () => { clearInterval(bqPoll); });
 $('#bqIn').addEventListener('focus', () => { if($('#bqIn').value.trim()) sugerir(); });
 $('#bqIn').addEventListener('keydown', e => { if(e.key === 'Enter'){ const f = $('#bqSug .sg[data-sw]') || $('#bqSug .sg[data-sp]'); if(f) f.click(); else { const q = $('#bqIn').value.trim(); if(q.length >= 2){ clearTimeout(bqT); buscarWeb(q); } } } if(e.key === 'Escape') cerrarBusqueda(); });
 function cerrarBusqueda(){ $('#bqSug').classList.add('hidden'); $('#bqIn').blur(); }
-$('#bqX').onclick = () => { $('#bqIn').value = ''; sugerir(); quitarLugarTemp(); if(hojaModo.tipo === 'lugar'){ hojaModo = { tipo:'viaje' }; pintarHoja(); } };
+$('#bqX').onclick = () => { $('#bqIn').value = ''; bqUlt = ''; sugerir(); quitarLugarTemp(); if(hojaModo.tipo === 'lugar'){ hojaModo = { tipo:'viaje' }; pintarHoja(); } };
 $('#bqSug').onclick = e => {
   const a = e.target.closest('[data-sp]'), b = e.target.closest('[data-sw]');
   if(a){ const p = D.paradas.find(x => x.id === a.dataset.sp); $('#bqIn').value = p ? p.nombre : ''; cerrarBusqueda(); seleccionarParada(a.dataset.sp); }

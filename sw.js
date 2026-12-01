@@ -1,4 +1,4 @@
-const APP = 'ruta-austral-app-v13';
+const APP = 'ruta-austral-app-v14';
 const TILES = 'ruta-austral-mapa-v1';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
   'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
@@ -39,7 +39,7 @@ self.addEventListener('fetch', e => {
 
   // La app: red primero (para recibir mejoras); sin conexión, la copia guardada.
   if (url.origin === self.location.origin) {
-    e.respondWith(fetch(e.request).then(r => {
+    e.respondWith(fetch(e.request, { cache: 'no-cache' }).then(r => {
       if (r && r.status === 200) { const cl = r.clone(); caches.open(APP).then(c => c.put(e.request, cl)); }
       return r;
     }).catch(() => caches.match(e.request).then(hit => hit || caches.match('./index.html'))));
