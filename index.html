@@ -1,0 +1,763 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<meta name="theme-color" content="#2E7553">
+<title>Ruta Austral</title>
+<link rel="manifest" href="./manifest.json">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+<script>
+  (function(){
+    var t = 'claro'; try{ t = localStorage.getItem('ra_tema') || 'claro'; }catch(e){}
+    document.documentElement.setAttribute('data-theme', t === 'oscuro' ? 'dark' : 'light');
+  })();
+</script>
+<style>
+/* Estética "Tablero" de Gestión Sindical / FisicApp: Chakra Petch, grilla, tinta y sombras duras, verde bosque */
+:root{
+  --primary:#2E7553; --primary-dark:#1F573D; --primary-light:#E6F2EC; --primary-line:#BFDCCD;
+  --bg:#F4F5F7; --card:#FFFFFF; --text:#1B2130; --dim:#586174; --border:#E2E5EA; --input:#FFFFFF;
+  --ok:#1C6B44; --ok-bg:#E5F4EC; --warn:#7A4F00; --warn-bg:#FBF0D9; --bad:#A3241C; --bad-bg:#FBE9E7; --neutral-bg:#ECEEF1; --info:#1D5A88; --info-bg:#E4EFF8;
+  --radius:14px; --ink:#16201b; --shd:4px 4px 0 var(--ink); --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --grid:#d3e6da;
+}
+:root[data-theme="dark"]{
+  --primary:#6FC49A; --primary-dark:#A3DCC0; --primary-light:rgba(111,196,154,0.16); --primary-line:rgba(111,196,154,0.4);
+  --bg:#15181E; --card:#1E222A; --text:#E8EAEF; --dim:#A3AAB8; --border:#2D323C; --input:#171A20;
+  --ok:#34D399; --ok-bg:rgba(52,211,153,0.14); --warn:#FBBF24; --warn-bg:rgba(251,191,36,0.14); --bad:#F87171; --bad-bg:rgba(248,113,113,0.14); --neutral-bg:rgba(255,255,255,0.06); --info:#7CC0F0; --info-bg:rgba(124,192,240,0.14);
+  --ink:#000; --grid:#232a33;
+}
+*{ box-sizing:border-box; min-width:0; }
+html{ -webkit-text-size-adjust:100%; }
+body{ margin:0; color:var(--text); font-family:"Chakra Petch", system-ui, -apple-system, "Segoe UI", sans-serif; font-size:16px; line-height:1.45;
+  background-color:var(--bg); background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size:24px 24px; background-attachment:fixed;
+  padding-bottom:calc(84px + env(safe-area-inset-bottom)); overflow-x:clip; }
+button, input, select, textarea{ font-family:inherit; }
+h1,h2{ font-family:"Chakra Petch", sans-serif; }
+.topbar{ position:sticky; top:0; z-index:20; background:var(--card); border-bottom:3px solid var(--ink); padding-top:env(safe-area-inset-top); }
+.topbar-in{ max-width:980px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; }
+.brand{ font-weight:700; font-size:1.1rem; color:var(--primary-dark); display:flex; align-items:center; gap:8px; min-width:0; }
+.brand-ico{ width:32px; height:32px; border-radius:9px; background:#2E7553; border:2px solid var(--ink); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.brand-ico svg{ width:20px; height:20px; }
+.gps-chip{ border:1.5px solid var(--ink); background:var(--bg); color:var(--dim); border-radius:999px; padding:5px 11px; font-size:0.8rem; font-weight:700; white-space:nowrap; flex:none; cursor:pointer; }
+.gps-chip.ok{ color:var(--ok); background:var(--ok-bg); }
+.gps-chip.busy{ color:var(--info); background:var(--info-bg); }
+.gps-chip.bad{ color:var(--bad); background:var(--bad-bg); }
+main{ max-width:980px; margin:0 auto; padding:16px 16px 40px; }
+.card{ background:var(--card); border:2.5px solid var(--ink); border-radius:16px; box-shadow:var(--shd); padding:16px; margin-bottom:16px; }
+h2{ font-size:1.12rem; margin:0 0 10px; font-weight:700; }
+h3{ font-family:var(--mono); text-transform:uppercase; letter-spacing:.08em; font-size:.74rem; color:var(--dim); margin:14px 0 8px; }
+.card-head{ display:flex; justify-content:space-between; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:10px; }
+.card-head h2{ margin:0; }
+.dim{ color:var(--dim); } .small{ font-size:0.86rem; } .tiny{ font-size:0.78rem; }
+.mono-l{ font-family:var(--mono); text-transform:uppercase; letter-spacing:.1em; font-size:.74rem; color:var(--dim); margin:2px 2px 12px; }
+.btn{ display:inline-flex; align-items:center; justify-content:center; gap:6px; min-height:44px; padding:8px 16px; border-radius:999px; border:2px solid var(--ink); box-shadow:0 2px 0 var(--ink); background:var(--card); color:var(--text); font-weight:700; cursor:pointer; text-decoration:none; font-size:0.95rem; }
+.btn.primary{ background:var(--primary); color:#fff; }
+:root[data-theme="dark"] .btn.primary{ color:#10141a; }
+.btn.danger{ color:var(--bad); background:var(--bad-bg); }
+.btn.ghost{ background:transparent; border-color:transparent; box-shadow:none; color:var(--primary-dark); padding:6px 8px; min-height:36px; }
+.btn.sm{ min-height:36px; padding:5px 12px; font-size:0.86rem; }
+.btn:active{ transform:translate(2px,2px); box-shadow:none; }
+.btn:disabled{ opacity:.5; cursor:default; }
+.btn-row{ display:flex; flex-wrap:wrap; gap:8px; }
+label.f{ display:flex; flex-direction:column; gap:4px; font-size:0.82rem; font-weight:700; color:var(--dim); }
+input, select, textarea{ font-size:1rem; color:var(--text); background:var(--input); border:2px solid var(--ink); border-radius:10px; padding:9px 11px; width:100%; }
+input:focus, select:focus, textarea:focus{ outline:3px solid var(--primary-line); border-color:var(--primary); }
+textarea{ min-height:110px; resize:vertical; }
+.grid2{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:10px 12px; }
+@media (max-width:600px){ .grid2{ grid-template-columns:1fr; } }
+.span2{ grid-column:1 / -1; }
+.check{ display:flex; align-items:center; gap:8px; font-weight:600; cursor:pointer; }
+.check input{ width:22px; height:22px; flex:none; accent-color:var(--primary); }
+.chip{ display:inline-block; padding:3px 9px; border-radius:999px; font-size:0.76rem; font-weight:700; white-space:nowrap; border:1.5px solid var(--ink); }
+.chip.ok{ background:var(--ok-bg); color:var(--ok); } .chip.warn{ background:var(--warn-bg); color:var(--warn); }
+.chip.info{ background:var(--info-bg); color:var(--info); } .chip.neutral{ background:var(--neutral-bg); color:var(--dim); }
+.chip.primary{ background:var(--primary-light); color:var(--primary-dark); }
+.seg{ display:inline-flex; background:var(--bg); border:2px solid var(--ink); border-radius:999px; padding:3px; gap:2px; flex-wrap:wrap; }
+.seg button{ border:none; background:transparent; color:var(--dim); font-weight:700; font-size:0.85rem; padding:6px 11px; border-radius:999px; cursor:pointer; }
+.seg button.active{ background:var(--ink); color:#fff; }
+:root[data-theme="dark"] .seg button.active{ background:var(--primary); color:#10141a; }
+.empty{ color:var(--dim); text-align:center; padding:18px 8px; }
+.note{ background:var(--bg); border:1.5px solid var(--border); border-radius:11px; padding:10px 12px; font-size:0.88rem; color:var(--dim); margin:10px 0; }
+.note.warn{ background:var(--warn-bg); color:var(--warn); border-color:transparent; }
+.note.ok{ background:var(--ok-bg); color:var(--ok); border-color:transparent; }
+
+/* Banner superior (como la "caja" del sindicato) */
+.caja{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:#2E7553; color:#fff; border:2.5px solid var(--ink); box-shadow:var(--shd); border-radius:var(--radius); padding:16px 18px; margin-bottom:16px; }
+.caja-l{ font-weight:700; font-size:0.9rem; opacity:0.92; }
+.caja-n{ font-weight:700; font-size:clamp(1.6rem, 6vw, 2.2rem); line-height:1.1; font-variant-numeric:tabular-nums; }
+.caja-s{ font-size:0.86rem; opacity:0.92; }
+.caja .btn{ background:rgba(255,255,255,0.16); color:#fff; border-color:#16201b; }
+.tiles{ display:grid; grid-template-columns:repeat(4, minmax(0,1fr)); gap:10px; margin-bottom:16px; }
+@media (max-width:720px){ .tiles{ grid-template-columns:repeat(2, minmax(0,1fr)); } }
+.tile{ background:var(--card); border:2.5px solid var(--ink); border-radius:14px; box-shadow:3px 3px 0 var(--ink); padding:12px 14px; }
+.tile .num{ font-size:1.5rem; font-weight:700; line-height:1.15; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.tile .lbl{ color:var(--dim); font-size:0.8rem; font-weight:600; margin-top:2px; }
+
+/* Pantalla principal */
+.hub{ display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+@media (max-width:760px){ .hub{ grid-template-columns:1fr; } }
+.hub-mod{ display:flex; align-items:center; gap:16px; padding:16px; border:2.5px solid var(--ink); border-radius:16px; box-shadow:var(--shd); background:var(--card); cursor:pointer; color:var(--text); text-align:left; font:inherit; }
+.hub-mod:hover{ background:var(--primary-light); }
+.hub-mod:active{ transform:translate(2px,2px); box-shadow:none; }
+.hub-ico{ width:60px; height:60px; flex:none; border:2.5px solid var(--ink); border-radius:14px; display:flex; align-items:center; justify-content:center; }
+.hub-ico svg{ width:32px; height:32px; stroke:#fff; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.hub-ico.g{ background:#2E7553; } .hub-ico.b{ background:#2a68d1; } .hub-ico.y{ background:#ffcf33; } .hub-ico.y svg{ stroke:#16201b; } .hub-ico.v{ background:#7b4bc4; }
+.hub-tx{ display:flex; flex-direction:column; }
+.hub-no{ font-family:var(--mono); font-size:.68rem; letter-spacing:.12em; color:var(--dim); }
+.hub-t{ font-size:1.35rem; font-weight:700; line-height:1.15; }
+.hub-s{ font-size:.86rem; color:var(--dim); }
+.hub-ks{ display:flex; flex-wrap:wrap; gap:6px; margin-top:8px; }
+.hub-ks .chip{ background:var(--card); color:var(--text); }
+
+/* Lista de paradas */
+.st{ display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1.5px solid var(--border); }
+.st:last-child{ border-bottom:none; }
+.st-n{ width:40px; height:40px; flex:none; border-radius:50%; border:2.5px solid var(--ink); background:#2E7553; color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; font-size:0.95rem; }
+.st-n.off{ background:var(--card); color:var(--text); font-size:1.05rem; }
+.st-n.vis{ background:#ffcf33; color:#16201b; }
+.st-main{ flex:1; cursor:pointer; }
+.st-t{ font-weight:700; overflow-wrap:anywhere; }
+.st-s{ color:var(--dim); font-size:0.82rem; }
+.st-leg{ font-family:var(--mono); font-size:0.72rem; color:var(--dim); padding:2px 0 2px 50px; letter-spacing:.04em; }
+.mv{ display:flex; flex-direction:column; gap:4px; flex:none; }
+.mv button{ width:36px; height:30px; border-radius:8px; border:2px solid var(--ink); background:var(--card); color:var(--text); cursor:pointer; font-weight:700; line-height:1; }
+.mv button:disabled{ opacity:.3; cursor:default; }
+.toolbar{ display:flex; flex-wrap:wrap; gap:8px; align-items:center; margin-bottom:10px; }
+.toolbar input[type=search]{ flex:1 1 200px; }
+
+/* Mapa */
+.map-wrap{ position:fixed; left:0; right:0; top:var(--top-h, 58px); bottom:var(--bar-h, 75px); z-index:10; }
+#map{ position:absolute; inset:0; background:#cfe3d8; }
+.map-card{ position:absolute; left:10px; right:10px; top:10px; z-index:500; background:var(--card); border:2.5px solid var(--ink); border-radius:14px; box-shadow:3px 3px 0 var(--ink); padding:10px 12px; display:flex; align-items:center; gap:10px; max-width:520px; }
+.map-card .mc-main{ flex:1; }
+.map-card .mc-t{ font-weight:700; }
+.map-card .mc-s{ color:var(--dim); font-size:0.82rem; }
+.map-tools{ position:absolute; right:10px; bottom:18px; z-index:500; display:flex; flex-direction:column; gap:8px; }
+.map-tools button{ width:48px; height:48px; border-radius:50%; border:2.5px solid var(--ink); background:var(--card); box-shadow:2px 2px 0 var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--text); }
+.map-tools button.on{ background:#7cc0f5; color:#16201b; }
+.map-tools svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.leaflet-container{ font-family:"Chakra Petch", sans-serif; }
+.leaflet-popup-content-wrapper{ border:2.5px solid var(--ink); border-radius:14px; box-shadow:3px 3px 0 var(--ink); background:var(--card); color:var(--text); }
+.leaflet-popup-tip{ background:var(--card); }
+.leaflet-popup-content{ margin:12px 14px; font-size:0.92rem; }
+.pop-t{ font-weight:700; font-size:1rem; }
+.pop-b{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
+.pin{ min-width:34px; width:max-content; padding:0 6px; height:34px; border-radius:999px; transform:translateX(calc(17px - 50%)); border:2.5px solid #16201b; background:#2E7553; color:#fff; font-weight:700; font-family:"Chakra Petch",sans-serif; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:2px 2px 0 #16201b; }
+.pin.off{ background:#fff; color:#16201b; width:30px; height:30px; font-size:15px; }
+.pin.vis{ background:#ffcf33; color:#16201b; }
+.pin.next{ outline:3px solid #2a68d1; outline-offset:2px; }
+.me{ width:20px; height:20px; border-radius:50%; background:#2a68d1; border:3px solid #fff; box-shadow:0 0 0 2px #16201b; }
+
+/* Modal y avisos */
+.modal-bg{ position:fixed; inset:0; z-index:1000; background:rgba(15,18,25,0.5); display:flex; align-items:flex-start; justify-content:center; overflow-y:auto; padding:24px 12px; }
+.modal{ width:100%; max-width:640px; background:var(--card); color:var(--text); border:3px solid var(--ink); box-shadow:6px 6px 0 var(--ink); border-radius:18px; padding:18px; }
+.modal-head{ display:flex; align-items:flex-start; justify-content:space-between; gap:10px; margin-bottom:12px; }
+.modal-head h2{ margin:0; font-size:1.2rem; }
+.x{ width:40px; height:40px; flex:none; border-radius:10px; border:2px solid var(--ink); background:var(--bg); color:var(--text); cursor:pointer; font-size:1.1rem; }
+.modal-foot{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:16px; }
+@media (max-width:600px){ .modal-bg{ padding:0; align-items:stretch; } .modal{ border-radius:0; min-height:100%; border-left:none; border-right:none; } }
+.link-row{ display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+.link-row input{ flex:1; }
+.link-row .x{ width:40px; height:40px; }
+.links-ver a{ display:block; color:var(--info); font-weight:700; overflow-wrap:anywhere; padding:3px 0; }
+#toasts{ position:fixed; left:50%; bottom:calc(92px + env(safe-area-inset-bottom)); transform:translateX(-50%); z-index:1100; display:flex; flex-direction:column; gap:8px; width:min(92vw, 460px); }
+.toast{ background:#1B2130; color:#fff; border:2px solid #000; border-radius:12px; padding:11px 14px; font-weight:600; font-size:0.92rem; display:flex; gap:10px; align-items:center; box-shadow:3px 3px 0 #000; }
+.toast span{ flex:1; }
+.toast button{ background:transparent; border:1.5px solid #fff; border-radius:999px; color:#fff; cursor:pointer; font-weight:700; padding:3px 10px; }
+.toast.bad{ background:#8E1F18; } .toast.ok{ background:#1F573D; }
+
+/* Barra inferior */
+#barra{ position:fixed; left:0; right:0; bottom:0; z-index:900; background:#2E7553; border-top:3px solid #16201b; padding:10px 16px calc(10px + env(safe-area-inset-bottom)); }
+#barra .in{ max-width:980px; margin:0 auto; display:flex; gap:10px; align-items:center; }
+#barra .home{ width:52px; height:52px; flex:none; border-radius:50%; background:#16201b; border:3px solid #fff; display:flex; align-items:center; justify-content:center; cursor:pointer; }
+#barra .home svg{ width:24px; height:24px; stroke:#fff; fill:none; stroke-width:2.4; stroke-linejoin:round; }
+#barra .pill{ flex:1; height:46px; border-radius:999px; border:2.5px solid #16201b; font-family:var(--mono); font-weight:700; letter-spacing:.08em; text-transform:uppercase; font-size:.78rem; color:#16201b; cursor:pointer; box-shadow:0 3px 0 #16201b; }
+#barra .pill.p1{ background:#7cc0f5; } #barra .pill.p2{ background:#ffcf33; }
+#barra .pill:active, #barra .home:active{ transform:translateY(2px); box-shadow:none; }
+.hidden{ display:none !important; }
+@media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
+</style>
+</head>
+<body>
+<header class="topbar">
+  <div class="topbar-in">
+    <div class="brand"><span class="brand-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 19l7-11 4 6 3-4 6 9z"/><path d="M12 19l2-4"/></svg></span><span>Ruta Austral</span></div>
+    <button class="gps-chip" id="gpsChip" type="button">GPS apagado</button>
+  </div>
+</header>
+
+<section id="v-inicio">
+  <main>
+    <div class="caja" id="caja"></div>
+    <div class="tiles" id="tiles"></div>
+    <div class="mono-l">Módulos</div>
+    <div class="hub">
+      <button class="hub-mod" data-go="mapa" type="button">
+        <span class="hub-ico g"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span>
+        <span class="hub-tx"><span class="hub-no">01</span><span class="hub-t">Mapa en vivo</span><span class="hub-s">Tu posición por GPS sobre la ruta</span><span class="hub-ks" id="k-mapa"></span></span>
+      </button>
+      <button class="hub-mod" data-go="paradas" type="button">
+        <span class="hub-ico b"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
+        <span class="hub-tx"><span class="hub-no">02</span><span class="hub-t">Paradas</span><span class="hub-s">Agregar, editar, ordenar, notas y links</span><span class="hub-ks" id="k-paradas"></span></span>
+      </button>
+      <button class="hub-mod" data-go="respaldo" type="button">
+        <span class="hub-ico y"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></span>
+        <span class="hub-tx"><span class="hub-no">03</span><span class="hub-t">Respaldo y ajustes</span><span class="hub-s">Exportar, importar, compartir con tu pareja, My Maps</span></span>
+      </button>
+      <button class="hub-mod" data-go="sinsenal" type="button">
+        <span class="hub-ico v"><svg viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><path d="M3 3l18 18"/></svg></span>
+        <span class="hub-tx"><span class="hub-no">04</span><span class="hub-t">Sin señal</span><span class="hub-s">Cómo dejar el mapa listo antes de salir</span></span>
+      </button>
+    </div>
+  </main>
+</section>
+
+<section id="v-mapa" class="hidden">
+  <div class="map-wrap">
+    <div id="map"></div>
+    <div class="map-card" id="mapCard"></div>
+    <div class="map-tools">
+      <button type="button" id="btnTodo" title="Ver toda la ruta" aria-label="Ver toda la ruta"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+      <button type="button" id="btnSeguir" title="Seguir mi ubicación" aria-label="Seguir mi ubicación"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/></svg></button>
+    </div>
+  </div>
+</section>
+
+<section id="v-paradas" class="hidden">
+  <main>
+    <div class="card">
+      <div class="card-head"><h2>Paradas del viaje</h2><button class="btn primary sm" type="button" id="btnNueva">+ Nueva parada</button></div>
+      <div class="toolbar">
+        <input type="search" id="buscar" placeholder="Buscar por nombre o nota" aria-label="Buscar parada">
+        <div class="seg" id="filtro">
+          <button type="button" data-f="todas" class="active">Todas</button>
+          <button type="button" data-f="ruta">En ruta</button>
+          <button type="button" data-f="otras">Lugares</button>
+          <button type="button" data-f="pend">Pendientes</button>
+        </div>
+      </div>
+      <div id="lista"></div>
+      <p class="dim tiny" id="rutaInfo"></p>
+    </div>
+  </main>
+</section>
+
+<section id="v-respaldo" class="hidden">
+  <main>
+    <div class="card">
+      <h2>Respaldo</h2>
+      <p class="dim small">Tus paradas y notas se guardan solo en este teléfono. Exporta un respaldo de vez en cuando y compártelo con quien viaja contigo: al importarlo en su teléfono verá lo mismo.</p>
+      <div class="btn-row">
+        <button class="btn primary" type="button" id="btnExport">Exportar respaldo</button>
+        <button class="btn" type="button" id="btnCompartir">Compartir respaldo</button>
+        <label class="btn" for="fileImport">Importar respaldo o CSV</label>
+        <input type="file" id="fileImport" accept=".json,.csv,application/json,text/csv" class="hidden">
+      </div>
+      <h3>Google My Maps</h3>
+      <p class="dim small">Descarga un KML con las paradas, las notas y la línea de la ruta. En My Maps: Añadir capa → Importar.</p>
+      <div class="btn-row"><button class="btn" type="button" id="btnKml">Exportar KML para My Maps</button><button class="btn" type="button" id="btnCsv">Exportar CSV</button></div>
+      <h3>Ruta por carretera</h3>
+      <p class="dim small">La línea de la ruta se calcula por internet (OSRM, datos de OpenStreetMap) y queda guardada. Si cambias paradas sin señal, se dibuja recta y punteada hasta que haya conexión.</p>
+      <div class="btn-row"><button class="btn" type="button" id="btnRecalc">Recalcular ruta</button></div>
+    </div>
+    <div class="card">
+      <h2>Ajustes</h2>
+      <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
+      <label class="check" style="margin-top:10px"><input type="checkbox" id="optDespierta"> Mantener pantalla encendida mientras sigo el GPS</label>
+      <h3>Zona de riesgo</h3>
+      <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
+    </div>
+  </main>
+</section>
+
+<section id="v-sinsenal" class="hidden">
+  <main>
+    <div class="card">
+      <h2>Usar la app sin señal</h2>
+      <ol class="small" style="padding-left:20px; margin:0">
+        <li><b>Instálala:</b> en Chrome, menú ⋮ → <i>Agregar a la pantalla principal</i>. Así abre aunque no haya internet.</li>
+        <li><b>Calcula la ruta con wifi:</b> abre el mapa una vez antes de salir; la línea por carretera queda guardada.</li>
+        <li><b>Recorre el mapa:</b> con wifi, acércate a cada tramo y pueblo que vas a visitar. Las zonas que mires quedan guardadas en el teléfono y se ven después sin señal.</li>
+        <li><b>El GPS funciona sin datos:</b> tu punto azul aparece aunque no haya cobertura; solo los mapas no vistos quedan en blanco.</li>
+        <li><b>Respaldo:</b> exporta el viaje antes de salir y compártelo con quien viaja contigo.</li>
+      </ol>
+      <div class="note" id="estadoCache">Revisando qué hay guardado…</div>
+    </div>
+  </main>
+</section>
+
+<nav id="barra">
+  <div class="in">
+    <button class="home" type="button" data-go="inicio" aria-label="Inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg></button>
+    <button class="pill p1" type="button" id="pillMapa">Mapa · GPS</button>
+    <button class="pill p2" type="button" id="pillNueva">+ Parada</button>
+  </div>
+</nav>
+<div id="toasts"></div>
+<div id="modalRoot"></div>
+
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script>
+{
+const KEY = 'ra_datos', RKEY = 'ra_rutas';
+const TIPOS = { parada:'Parada', camping:'Camping', atractivo:'Atractivo', ferry:'Ferry', combustible:'Combustible', comida:'Comida', otro:'Otro' };
+const LETRA = { camping:'⛺', atractivo:'★', ferry:'⛴', combustible:'⛽', comida:'🍴', otro:'•', parada:'•' };
+const SEMILLA = [
+  ['Valdivia', -39.817419, -73.2426102, 'Salida.'],
+  ['Hornopirén', -41.9662408, -72.471219, 'Ferry Hornopirén – Caleta Gonzalo: reservar con anticipación en temporada alta.'],
+  ['Chaitén', -42.918234, -72.7095437, ''],
+  ['Puyuhuapi', -44.3227968, -72.5600119, ''],
+  ['Villa Mañihuales', -45.1721072, -72.1466021, ''],
+  ['Coyhaique', -45.5729842, -72.0678986, ''],
+  ['Villa Cerro Castillo', -46.1215926, -72.1623515, ''],
+  ['Puerto Río Tranquilo', -46.6240234, -72.6752459, ''],
+  ['Cochrane', -47.2520865, -72.5752373, 'El 30-11-2026 Google Maps marcaba "Carretera cortada" en la Ruta 7 entre Puerto Bertrand y Cochrane: confirmar estado con Vialidad antes de viajar.'],
+  ['Caleta Tortel', -47.7983455, -73.5400591, ''],
+  ["Villa O'Higgins", -48.4661496, -72.5592154, ''],
+  ['Cochrane (regreso)', -47.2520865, -72.5752373, '']
+];
+
+const $ = s => document.querySelector(s);
+const esc = v => String(v == null ? '' : v).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const fmtKm = m => m >= 10000 ? Math.round(m/1000).toLocaleString('es-CL') + ' km' : (m/1000).toLocaleString('es-CL', {maximumFractionDigits:1}) + ' km';
+const fmtH = s => { const h = Math.floor(s/3600), m = Math.round((s%3600)/60); return h ? h + ' h ' + String(m).padStart(2,'0') : m + ' min'; };
+const fmtFecha = f => { if(!f) return ''; const d = new Date(f + 'T12:00:00'); return d.toLocaleDateString('es-CL', {weekday:'short', day:'numeric', month:'short'}); };
+function hav(a, b){ const R = 6371000, r = Math.PI/180; const dLa = (b[0]-a[0])*r, dLo = (b[1]-a[1])*r; const x = Math.sin(dLa/2)**2 + Math.cos(a[0]*r)*Math.cos(b[0]*r)*Math.sin(dLo/2)**2; return 2*R*Math.asin(Math.sqrt(x)); }
+
+function nuevaParada(o){ return Object.assign({ id:uid(), nombre:'', lat:null, lng:null, tipo:'parada', enRuta:true, fecha:'', noches:'', camping:'', costo:'', notas:'', links:[], visitado:false }, o || {}); }
+function semilla(){ return { v:1, paradas: SEMILLA.map(s => nuevaParada({ nombre:s[0], lat:s[1], lng:s[2], notas:s[3] })) }; }
+let D;
+try{ D = JSON.parse(localStorage.getItem(KEY)); }catch(e){ D = null; }
+if(!D || !Array.isArray(D.paradas)) D = semilla();
+let RUTAS = {};
+try{ RUTAS = JSON.parse(localStorage.getItem(RKEY)) || {}; }catch(e){ RUTAS = {}; }
+function guardar(){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast('No se pudo guardar en el teléfono', 'bad'); } }
+function guardarRutas(){ try{ localStorage.setItem(RKEY, JSON.stringify(RUTAS)); }catch(e){ RUTAS = {}; } }
+try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
+
+const rutaParadas = () => D.paradas.filter(p => p.enRuta && p.lat != null);
+const conCoord = p => p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(p.lng);
+const legKey = (a, b) => [a.lat.toFixed(5), a.lng.toFixed(5), b.lat.toFixed(5), b.lng.toFixed(5)].join(',');
+function piernas(){
+  const r = rutaParadas(), out = [];
+  for(let i = 0; i < r.length - 1; i++){ const k = legKey(r[i], r[i+1]); out.push({ a:r[i], b:r[i+1], k, info:RUTAS[k] || null }); }
+  return out;
+}
+function totales(){
+  const ps = piernas(); let m = 0, s = 0, faltan = 0;
+  ps.forEach(p => { if(p.info){ m += p.info.m; s += p.info.s; } else { m += hav([p.a.lat,p.a.lng],[p.b.lat,p.b.lng]); faltan++; } });
+  return { m, s, faltan, n:ps.length };
+}
+
+/* ---------- avisos ---------- */
+function toast(msg, tipo, accion){
+  const el = document.createElement('div'); el.className = 'toast ' + (tipo || '');
+  el.innerHTML = '<span>' + esc(msg) + '</span>' + (accion ? '<button type="button">' + esc(accion.t) + '</button>' : '');
+  if(accion) el.querySelector('button').onclick = () => { accion.fn(); el.remove(); };
+  $('#toasts').appendChild(el); setTimeout(() => el.remove(), accion ? 7000 : 3200);
+}
+function confirmar(titulo, texto, btn, fn){
+  modal('<div class="modal-head"><h2>' + esc(titulo) + '</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div><p>' + esc(texto) + '</p><div class="modal-foot"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn danger" type="button" id="okConf">' + esc(btn) + '</button></div>');
+  $('#okConf').onclick = () => { cerrarModal(); fn(); };
+}
+function modal(html){
+  $('#modalRoot').innerHTML = '<div class="modal-bg"><div class="modal" role="dialog" aria-modal="true">' + html + '</div></div>';
+  const bg = $('#modalRoot .modal-bg');
+  bg.addEventListener('click', e => { if(e.target === bg || e.target.closest('[data-cerrar]')) cerrarModal(); });
+}
+function cerrarModal(){ $('#modalRoot').innerHTML = ''; }
+document.addEventListener('keydown', e => { if(e.key === 'Escape') cerrarModal(); });
+
+/* ---------- navegación ---------- */
+let vista = 'inicio';
+function ir(v){
+  vista = v;
+  ['inicio','mapa','paradas','respaldo','sinsenal'].forEach(x => $('#v-' + x).classList.toggle('hidden', x !== v));
+  if(v === 'inicio') pintarInicio();
+  if(v === 'paradas') pintarLista();
+  if(v === 'mapa') abrirMapa();
+  if(v === 'sinsenal') revisarCache();
+  if(v === 'respaldo'){ $('#optOscuro').checked = document.documentElement.getAttribute('data-theme') === 'dark'; $('#optDespierta').checked = leerOpt('ra_despierta') === '1'; }
+  window.scrollTo(0, 0);
+}
+document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) ir(g.dataset.go); });
+$('#pillMapa').onclick = () => { ir('mapa'); if(!watchId) iniciarGPS(); };
+$('#pillNueva').onclick = () => editar(null, vista === 'mapa' && map ? map.getCenter() : null);
+$('#btnNueva').onclick = () => editar(null);
+function leerOpt(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
+function escribirOpt(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+
+/* ---------- inicio ---------- */
+function siguiente(){ return rutaParadas().find(p => !p.visitado) || null; }
+function pintarInicio(){
+  const t = totales(), sig = siguiente(), r = rutaParadas();
+  const vis = r.filter(p => p.visitado).length;
+  let dist = '';
+  if(sig && miPos) dist = fmtKm(hav(miPos, [sig.lat, sig.lng])) + ' en línea recta desde ti';
+  $('#caja').innerHTML = '<div><div class="caja-l">' + (sig ? 'Próxima parada' : 'Viaje completo') + '</div><div class="caja-n">' + esc(sig ? sig.nombre : '¡Llegaste!') + '</div><div class="caja-s">' + esc(sig ? ([fmtFecha(sig.fecha), dist].filter(Boolean).join(' · ') || 'Toca Navegar para abrir la ruta en Google Maps') : 'Todas las paradas marcadas como visitadas') + '</div></div>' +
+    (sig ? '<div class="btn-row"><a class="btn" href="' + gmaps(sig) + '" target="_blank" rel="noopener">Navegar</a><button class="btn" type="button" id="cajaVer">Ver ficha</button></div>' : '');
+  if(sig) $('#cajaVer').onclick = () => ver(sig.id);
+  $('#tiles').innerHTML = [
+    [fmtKm(t.m), t.faltan ? 'Distancia (aprox.)' : 'Distancia por carretera'],
+    [t.s ? fmtH(t.s) : '—', 'Manejo estimado'],
+    [r.length, 'Paradas en ruta'],
+    [vis + ' / ' + r.length, 'Visitadas']
+  ].map(x => '<div class="tile"><div class="num">' + esc(x[0]) + '</div><div class="lbl">' + esc(x[1]) + '</div></div>').join('');
+  const lugares = D.paradas.length - r.length;
+  $('#k-paradas').innerHTML = '<span class="chip">' + r.length + ' en ruta</span>' + (lugares ? '<span class="chip">' + lugares + (lugares === 1 ? ' lugar' : ' lugares') + '</span>' : '') + '<span class="chip">' + D.paradas.filter(p => p.notas || p.links.length).length + ' con notas</span>';
+  $('#k-mapa').innerHTML = '<span class="chip">' + (watchId ? 'GPS activo' : 'GPS apagado') + '</span>' + (t.faltan ? '<span class="chip">' + t.faltan + ' tramos sin calcular</span>' : '');
+}
+
+/* ---------- lista ---------- */
+let filtro = 'todas';
+$('#filtro').addEventListener('click', e => { const b = e.target.closest('button'); if(!b) return; filtro = b.dataset.f; [...$('#filtro').children].forEach(x => x.classList.toggle('active', x === b)); pintarLista(); });
+$('#buscar').addEventListener('input', pintarLista);
+function pintarLista(){
+  const q = $('#buscar').value.trim().toLowerCase();
+  const legs = {}; piernas().forEach(p => { legs[p.a.id + '>' + p.b.id] = p; });
+  let n = 0; const r = rutaParadas(); const idx = {}; r.forEach((p, i) => idx[p.id] = i + 1);
+  const filas = D.paradas.map((p, i) => {
+    if(filtro === 'ruta' && !p.enRuta) return '';
+    if(filtro === 'otras' && p.enRuta) return '';
+    if(filtro === 'pend' && p.visitado) return '';
+    if(q && !(p.nombre + ' ' + p.notas + ' ' + p.camping).toLowerCase().includes(q)) return '';
+    n++;
+    const num = idx[p.id] ? idx[p.id] : (LETRA[p.tipo] || '•');
+    const sub = [p.enRuta ? '' : TIPOS[p.tipo], fmtFecha(p.fecha), p.noches ? p.noches + (p.noches == 1 ? ' noche' : ' noches') : '', p.camping ? '⛺ ' + p.camping : '', p.links.length ? p.links.length + ' link' + (p.links.length > 1 ? 's' : '') : '', p.notas ? 'nota' : '', conCoord(p) ? '' : 'sin ubicación'].filter(Boolean).join(' · ');
+    let leg = '';
+    if(p.enRuta && idx[p.id] && idx[p.id] < r.length && !q && filtro !== 'otras'){
+      const L = legs[p.id + '>' + r[idx[p.id]].id];
+      if(L) leg = '<div class="st-leg">↓ ' + (L.info ? fmtKm(L.info.m) + ' · ' + fmtH(L.info.s) : '≈ ' + fmtKm(hav([L.a.lat,L.a.lng],[L.b.lat,L.b.lng])) + ' en línea recta') + '</div>';
+    }
+    return '<div class="st"><div class="st-n ' + (p.visitado ? 'vis' : (idx[p.id] ? '' : 'off')) + '">' + esc(num) + '</div>' +
+      '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + (p.visitado ? ' <span class="chip ok">visitada</span>' : '') + '</div><div class="st-s">' + esc(sub || TIPOS[p.tipo]) + '</div></div>' +
+      '<div class="mv"><button type="button" data-up="' + i + '" ' + (i === 0 ? 'disabled' : '') + ' aria-label="Subir">▲</button><button type="button" data-down="' + i + '" ' + (i === D.paradas.length - 1 ? 'disabled' : '') + ' aria-label="Bajar">▼</button></div></div>' + leg;
+  }).join('');
+  $('#lista').innerHTML = n ? filas : '<div class="empty">' + (D.paradas.length ? 'Nada coincide con la búsqueda.' : 'Aún no hay paradas. Toca “+ Nueva parada”.') + '</div>';
+  const t = totales();
+  $('#rutaInfo').textContent = t.n ? 'Ruta: ' + fmtKm(t.m) + (t.s ? ' · ' + fmtH(t.s) + ' de manejo' : '') + (t.faltan ? ' · ' + t.faltan + ' tramo(s) aún en línea recta' : '') + '. Los números son el orden de la ruta; ▲▼ cambia el orden.' : '';
+}
+$('#lista').addEventListener('click', e => {
+  const v = e.target.closest('[data-ver]'); if(v){ ver(v.dataset.ver); return; }
+  const u = e.target.closest('[data-up]'), d = e.target.closest('[data-down]');
+  if(u || d){ const i = +(u ? u.dataset.up : d.dataset.down), j = u ? i - 1 : i + 1; const a = D.paradas; [a[i], a[j]] = [a[j], a[i]]; guardar(); pintarLista(); calcularRuta(); }
+});
+
+/* ---------- ficha y edición ---------- */
+const gmaps = p => 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '&travelmode=driving';
+const waze = p => 'https://waze.com/ul?ll=' + p.lat + ',' + p.lng + '&navigate=yes';
+function ver(id){
+  const p = D.paradas.find(x => x.id === id); if(!p) return;
+  const r = rutaParadas(), n = r.indexOf(p) + 1;
+  const dist = miPos && conCoord(p) ? fmtKm(hav(miPos, [p.lat, p.lng])) + ' en línea recta desde ti' : '';
+  modal('<div class="modal-head"><div><div class="mono-l" style="margin:0 0 2px">' + esc(n ? 'Parada ' + n + ' de ' + r.length : TIPOS[p.tipo]) + '</div><h2>' + esc(p.nombre || 'Sin nombre') + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<div class="hub-ks" style="margin:0 0 10px">' + [fmtFecha(p.fecha), p.noches ? p.noches + ' noche(s)' : '', p.costo ? '$' + Number(p.costo).toLocaleString('es-CL') : '', dist].filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+    (p.camping ? '<h3>Camping / alojamiento</h3><p style="margin:0">' + esc(p.camping) + '</p>' : '') +
+    '<h3>Notas</h3>' + (p.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(p.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas todavía.</p>') +
+    (p.links.length ? '<h3>Links</h3><div class="links-ver">' + p.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
+    '<label class="check" style="margin-top:14px"><input type="checkbox" id="vVis" ' + (p.visitado ? 'checked' : '') + '> Ya pasé por aquí</label>' +
+    '<div class="modal-foot"><div class="btn-row">' + (conCoord(p) ? '<a class="btn primary" href="' + gmaps(p) + '" target="_blank" rel="noopener">Navegar</a><a class="btn" href="' + waze(p) + '" target="_blank" rel="noopener">Waze</a><button class="btn" type="button" id="vMapa">En el mapa</button>' : '') + '</div><button class="btn" type="button" id="vEditar">Editar</button></div>');
+  $('#vVis').onchange = e => { p.visitado = e.target.checked; guardar(); refrescar(); };
+  $('#vEditar').onclick = () => editar(p.id);
+  if(conCoord(p)) $('#vMapa').onclick = () => { cerrarModal(); ir('mapa'); setTimeout(() => { siguiendo = false; marcarSeguir(); map.setView([p.lat, p.lng], 13); }, 60); };
+}
+function linkSeguro(u){ u = String(u || '').trim(); if(!/^https?:\/\//i.test(u)) u = 'https://' + u; return u; }
+function leerCoords(txt){
+  txt = String(txt || '').trim(); if(!txt) return null;
+  const pats = [/@(-?\d+\.\d+),\s*(-?\d+\.\d+)/, /[?&](?:q|ll|destination|query)=(-?\d+\.\d+)(?:,|%2C)\s*(-?\d+\.\d+)/i, /!3d(-?\d+\.\d+)!4d(-?\d+\.\d+)/, /^(-?\d+(?:\.\d+)?)\s*[,; ]\s*(-?\d+(?:\.\d+)?)$/];
+  for(const re of pats){ const m = txt.match(re); if(m){ const a = +m[1], b = +m[2]; if(Math.abs(a) <= 90 && Math.abs(b) <= 180) return [a, b]; } }
+  return null;
+}
+function editar(id, centro){
+  const orig = id ? D.paradas.find(x => x.id === id) : null;
+  const p = orig ? JSON.parse(JSON.stringify(orig)) : nuevaParada();
+  if(!orig && centro){ p.lat = +centro.lat.toFixed(6); p.lng = +centro.lng.toFixed(6); }
+  if(!orig && centro && centro.tipo){ p.tipo = centro.tipo; p.enRuta = false; }
+  const coordTxt = conCoord(p) ? p.lat + ', ' + p.lng : '';
+  modal('<div class="modal-head"><h2>' + (orig ? 'Editar parada' : 'Nueva parada') + '</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<form id="fEd" class="grid2">' +
+    '<label class="f span2">Nombre<input id="eNom" required value="' + esc(p.nombre) + '" placeholder="Ej: Camping Los Arrayanes"></label>' +
+    '<label class="f">Tipo<select id="eTipo">' + Object.keys(TIPOS).map(k => '<option value="' + k + '"' + (k === p.tipo ? ' selected' : '') + '>' + TIPOS[k] + '</option>').join('') + '</select></label>' +
+    '<label class="f">Fecha<input id="eFecha" type="date" value="' + esc(p.fecha) + '"></label>' +
+    '<label class="check span2"><input type="checkbox" id="eRuta" ' + (p.enRuta ? 'checked' : '') + '> Es una parada de la ruta (se une con la línea y se numera)</label>' +
+    '<label class="f span2">Ubicación (coordenadas o link de Google Maps)<input id="eCoord" value="' + esc(coordTxt) + '" placeholder="-45.5729, -72.0678 o pega un link" inputmode="text"></label>' +
+    '<div class="span2 btn-row"><button class="btn sm" type="button" id="eAqui">Usar mi ubicación</button><span class="dim tiny" id="eCoordMsg" style="align-self:center"></span></div>' +
+    '<label class="f">Noches<input id="eNoches" type="number" min="0" step="1" value="' + esc(p.noches) + '"></label>' +
+    '<label class="f">Costo estimado ($)<input id="eCosto" type="number" min="0" step="500" value="' + esc(p.costo) + '"></label>' +
+    '<label class="f span2">Camping / alojamiento<input id="eCamp" value="' + esc(p.camping) + '" placeholder="Nombre, precio por noche, teléfono…"></label>' +
+    '<label class="f span2">Notas<textarea id="eNotas" placeholder="Qué ver, horarios, combustible, recomendaciones…">' + esc(p.notas) + '</textarea></label>' +
+    '<div class="span2"><div class="f" style="font-size:.82rem;font-weight:700;color:var(--dim);margin-bottom:6px">Links</div><div id="eLinks"></div><button class="btn sm" type="button" id="eAddLink">+ Agregar link</button></div>' +
+    '<label class="check span2"><input type="checkbox" id="eVis" ' + (p.visitado ? 'checked' : '') + '> Ya pasé por aquí</label>' +
+    '</form>' +
+    '<div class="modal-foot">' + (orig ? '<button class="btn danger" type="button" id="eBorrar">Eliminar</button>' : '<span></span>') + '<div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="submit" form="fEd">Guardar</button></div></div>');
+  const links = p.links.slice();
+  const pintarLinks = () => {
+    $('#eLinks').innerHTML = links.map((l, i) => '<div class="link-row"><input data-lt="' + i + '" value="' + esc(l.t) + '" placeholder="Título (opcional)" style="flex:0 1 38%"><input data-lu="' + i + '" value="' + esc(l.u) + '" placeholder="https://…" inputmode="url"><button class="x" type="button" data-lx="' + i + '" aria-label="Quitar link">✕</button></div>').join('');
+  };
+  pintarLinks();
+  $('#eLinks').addEventListener('input', e => { const t = e.target; if(t.dataset.lt) links[+t.dataset.lt].t = t.value; if(t.dataset.lu) links[+t.dataset.lu].u = t.value; });
+  $('#eLinks').addEventListener('click', e => { const b = e.target.closest('[data-lx]'); if(b){ links.splice(+b.dataset.lx, 1); pintarLinks(); } });
+  $('#eAddLink').onclick = () => { links.push({ t:'', u:'' }); pintarLinks(); const ins = $('#eLinks').querySelectorAll('[data-lu]'); ins[ins.length - 1].focus(); };
+  $('#eTipo').onchange = e => { if(!orig) $('#eRuta').checked = e.target.value === 'parada'; };
+  $('#eCoord').addEventListener('input', () => { const c = leerCoords($('#eCoord').value); $('#eCoordMsg').textContent = $('#eCoord').value && !c ? 'No reconozco coordenadas en ese texto.' : (c ? 'Ubicación: ' + c[0].toFixed(5) + ', ' + c[1].toFixed(5) : ''); });
+  $('#eAqui').onclick = () => {
+    if(miPos){ $('#eCoord').value = miPos[0].toFixed(6) + ', ' + miPos[1].toFixed(6); $('#eCoordMsg').textContent = 'Tomada del GPS.'; return; }
+    if(!navigator.geolocation){ $('#eCoordMsg').textContent = 'Este navegador no tiene GPS.'; return; }
+    $('#eCoordMsg').textContent = 'Buscando GPS…';
+    navigator.geolocation.getCurrentPosition(pos => { $('#eCoord').value = pos.coords.latitude.toFixed(6) + ', ' + pos.coords.longitude.toFixed(6); $('#eCoordMsg').textContent = 'Tomada del GPS (±' + Math.round(pos.coords.accuracy) + ' m).'; }, err => { $('#eCoordMsg').textContent = err.code === 1 ? 'Sin permiso de ubicación.' : 'No se pudo obtener el GPS.'; }, { enableHighAccuracy:true, timeout:20000 });
+  };
+  if(orig) $('#eBorrar').onclick = () => confirmar('Eliminar parada', '¿Eliminar "' + (orig.nombre || 'sin nombre') + '" con sus notas y links?', 'Eliminar', () => {
+    const i = D.paradas.indexOf(orig); D.paradas.splice(i, 1); guardar(); refrescar(); calcularRuta();
+    toast('Parada eliminada', '', { t:'Deshacer', fn:() => { D.paradas.splice(i, 0, orig); guardar(); refrescar(); calcularRuta(); } });
+  });
+  $('#fEd').addEventListener('submit', e => {
+    e.preventDefault();
+    const nombre = $('#eNom').value.trim(); if(!nombre){ $('#eNom').focus(); return; }
+    const c = leerCoords($('#eCoord').value);
+    if($('#eCoord').value.trim() && !c){ $('#eCoordMsg').textContent = 'Revisa la ubicación: no reconozco coordenadas.'; $('#eCoord').focus(); return; }
+    Object.assign(p, { nombre, tipo:$('#eTipo').value, fecha:$('#eFecha').value, enRuta:$('#eRuta').checked, lat:c ? c[0] : null, lng:c ? c[1] : null,
+      noches:$('#eNoches').value, costo:$('#eCosto').value, camping:$('#eCamp').value.trim(), notas:$('#eNotas').value.trim(), visitado:$('#eVis').checked,
+      links:links.map(l => ({ t:l.t.trim(), u:l.u.trim() })).filter(l => l.u) });
+    if(orig) Object.assign(orig, p); else D.paradas.push(p);
+    guardar(); cerrarModal(); refrescar(); calcularRuta();
+    toast(orig ? 'Cambios guardados' : 'Parada agregada' + (p.enRuta ? ' al final de la ruta (usa ▲▼ para ordenarla)' : ''), 'ok');
+  });
+  setTimeout(() => { if(!orig) $('#eNom').focus(); }, 50);
+}
+function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'paradas') pintarLista(); pintarMapa(); }
+
+/* ---------- ruta por carretera (OSRM) ---------- */
+let calculando = false, pendiente = false;
+async function calcularRuta(forzar){
+  if(calculando){ pendiente = true; return; }
+  calculando = true;
+  const ps = piernas().filter(p => forzar || !p.info);
+  let falla = 0;
+  for(const p of ps){
+    if(!navigator.onLine){ falla++; continue; }
+    try{
+      const url = 'https://router.project-osrm.org/route/v1/driving/' + p.a.lng + ',' + p.a.lat + ';' + p.b.lng + ',' + p.b.lat + '?overview=simplified&geometries=geojson';
+      const r = await fetch(url); const j = await r.json();
+      if(j.code !== 'Ok' || !j.routes || !j.routes[0]) throw 0;
+      const rt = j.routes[0];
+      RUTAS[p.k] = { m:Math.round(rt.distance), s:Math.round(rt.duration), g:rt.geometry.coordinates.map(c => [+c[1].toFixed(5), +c[0].toFixed(5)]) };
+      guardarRutas(); pintarMapa();
+      await new Promise(res => setTimeout(res, 350));
+    }catch(e){ falla++; }
+  }
+  const vivas = new Set(piernas().map(p => p.k)); Object.keys(RUTAS).forEach(k => { if(!vivas.has(k)) delete RUTAS[k]; }); guardarRutas();
+  calculando = false;
+  if(vista === 'inicio') pintarInicio(); if(vista === 'paradas') pintarLista();
+  if(forzar) toast(falla ? falla + ' tramo(s) no se pudieron calcular; quedan en línea recta' : 'Ruta recalculada', falla ? 'bad' : 'ok');
+  if(pendiente){ pendiente = false; calcularRuta(); }
+}
+$('#btnRecalc').onclick = () => calcularRuta(true);
+window.addEventListener('online', () => calcularRuta());
+
+/* ---------- mapa ---------- */
+let map = null, capaRuta = null, capaPins = null, yo = null, yoCirc = null, siguiendo = false;
+function abrirMapa(){
+  if(!window.L){ $('#mapCard').innerHTML = '<div class="mc-main"><div class="mc-t">El mapa no cargó</div><div class="mc-s">Abre la app una vez con internet para que quede guardado.</div></div>'; return; }
+  if(!map){
+    map = L.map('map', { zoomControl:false, attributionControl:true, zoomSnap:0.25 }).setView([-44.5, -72.5], 6);
+    L.tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png', { maxZoom:18, attribution:'© OpenStreetMap' }).addTo(map);
+    capaRuta = L.layerGroup().addTo(map); capaPins = L.layerGroup().addTo(map);
+    map.on('dragstart', () => { if(siguiendo){ siguiendo = false; marcarSeguir(); } });
+    map.on('contextmenu', e => menuMapa(e.latlng));
+    map.on('click', e => menuMapa(e.latlng));
+    pintarMapa(); encuadrar();
+  }
+  setTimeout(() => map.invalidateSize(), 50);
+  pintarTarjeta();
+}
+function menuMapa(ll){
+  L.popup().setLatLng(ll).setContent('<div class="pop-t">¿Agregar aquí?</div><div class="dim tiny">' + ll.lat.toFixed(5) + ', ' + ll.lng.toFixed(5) + '</div><div class="pop-b"><button class="btn sm primary" type="button" id="popAdd">Parada</button><button class="btn sm" type="button" id="popLugar">Lugar / camping</button></div>').openOn(map);
+  setTimeout(() => {
+    const a = $('#popAdd'), b = $('#popLugar');
+    if(a) a.onclick = () => { map.closePopup(); editar(null, ll); };
+    if(b) b.onclick = () => { map.closePopup(); editar(null, { lat:ll.lat, lng:ll.lng, tipo:'camping' }); };
+  }, 0);
+}
+function pintarMapa(){
+  if(!map) return;
+  capaRuta.clearLayers(); capaPins.clearLayers();
+  piernas().forEach(p => {
+    if(p.info) L.polyline(p.info.g, { color:'#16201b', weight:8, opacity:.9 }).addTo(capaRuta), L.polyline(p.info.g, { color:'#2E7553', weight:5 }).addTo(capaRuta);
+    else L.polyline([[p.a.lat,p.a.lng],[p.b.lat,p.b.lng]], { color:'#2E7553', weight:4, dashArray:'8 8' }).addTo(capaRuta);
+  });
+  const r = rutaParadas(), sig = siguiente();
+  const mismo = {}, hecho = {};
+  const ck = p => p.lat.toFixed(4) + ',' + p.lng.toFixed(4);
+  r.filter(conCoord).forEach((p, i) => { (mismo[ck(p)] = mismo[ck(p)] || []).push(i + 1); });
+  D.paradas.filter(conCoord).forEach(p => {
+    let n = r.indexOf(p) + 1;
+    if(n){ const k = ck(p); if(hecho[k]) return; hecho[k] = 1; if(mismo[k].length > 1) n = mismo[k].join('·'); }
+    const cls = 'pin' + (n ? '' : ' off') + (p.visitado ? ' vis' : '') + (sig === p ? ' next' : '');
+    const ic = L.divIcon({ className:'', html:'<div class="' + cls + '">' + esc(n || LETRA[p.tipo] || '•') + '</div>', iconSize:[34,34], iconAnchor:[17,17] });
+    const m = L.marker([p.lat, p.lng], { icon:ic, title:p.nombre }).addTo(capaPins);
+    m.on('click', ev => { L.DomEvent.stopPropagation(ev); ver(p.id); });
+  });
+  pintarTarjeta();
+}
+function encuadrar(){ const pts = D.paradas.filter(conCoord).map(p => [p.lat, p.lng]); if(map && pts.length) map.fitBounds(pts, { paddingTopLeft:[40, 110], paddingBottomRight:[70, 30] }); }
+$('#btnTodo').onclick = () => { siguiendo = false; marcarSeguir(); encuadrar(); };
+$('#btnSeguir').onclick = () => { siguiendo = !siguiendo; marcarSeguir(); if(siguiendo){ if(!watchId) iniciarGPS(); if(miPos) map.setView(miPos, Math.max(map.getZoom(), 13)); } };
+function marcarSeguir(){ $('#btnSeguir').classList.toggle('on', siguiendo); manejarDespierta(); }
+function pintarTarjeta(){
+  const sig = siguiente(); if(!$('#mapCard')) return;
+  if(!sig){ $('#mapCard').innerHTML = '<div class="mc-main"><div class="mc-t">Sin paradas pendientes</div><div class="mc-s">Toca el mapa para agregar una.</div></div>'; return; }
+  const d = miPos ? fmtKm(hav(miPos, [sig.lat, sig.lng])) + ' en línea recta' : 'Activa el GPS para ver la distancia';
+  $('#mapCard').innerHTML = '<div class="pin next" style="flex:none">' + (rutaParadas().indexOf(sig) + 1) + '</div><div class="mc-main"><div class="mc-t">' + esc(sig.nombre) + '</div><div class="mc-s">' + esc(d) + '</div></div><a class="btn sm primary" href="' + gmaps(sig) + '" target="_blank" rel="noopener">Navegar</a>';
+}
+
+/* ---------- GPS ---------- */
+let watchId = null, miPos = null, ultimaPrecision = null;
+function chip(txt, cls){ const c = $('#gpsChip'); c.textContent = txt; c.className = 'gps-chip ' + (cls || ''); }
+function iniciarGPS(){
+  if(!navigator.geolocation){ chip('Sin GPS', 'bad'); toast('Este navegador no permite usar el GPS', 'bad'); return; }
+  chip('Buscando GPS…', 'busy');
+  watchId = navigator.geolocation.watchPosition(pos => {
+    miPos = [pos.coords.latitude, pos.coords.longitude]; ultimaPrecision = pos.coords.accuracy;
+    chip('GPS ±' + Math.round(pos.coords.accuracy) + ' m', 'ok');
+    if(map && window.L){
+      if(!yo){ yo = L.marker(miPos, { icon:L.divIcon({ className:'', html:'<div class="me"></div>', iconSize:[20,20], iconAnchor:[10,10] }), zIndexOffset:1000 }).addTo(map); yoCirc = L.circle(miPos, { radius:pos.coords.accuracy, color:'#2a68d1', weight:1, fillOpacity:.12 }).addTo(map); }
+      else { yo.setLatLng(miPos); yoCirc.setLatLng(miPos).setRadius(pos.coords.accuracy); }
+      if(siguiendo) map.setView(miPos, Math.max(map.getZoom(), 13), { animate:true });
+    }
+    pintarTarjeta(); if(vista === 'inicio') pintarInicio();
+  }, err => {
+    chip(err.code === 1 ? 'GPS sin permiso' : 'GPS sin señal', 'bad');
+    if(err.code === 1){ navigator.geolocation.clearWatch(watchId); watchId = null; toast('Permite la ubicación para esta página en los ajustes del navegador', 'bad'); }
+  }, { enableHighAccuracy:true, maximumAge:5000, timeout:30000 });
+  siguiendo = true; marcarSeguir();
+}
+function detenerGPS(){ if(watchId != null) navigator.geolocation.clearWatch(watchId); watchId = null; siguiendo = false; marcarSeguir(); chip('GPS apagado'); if(vista === 'inicio') pintarInicio(); }
+$('#gpsChip').onclick = () => watchId ? detenerGPS() : (ir('mapa'), iniciarGPS());
+
+/* Pantalla encendida mientras se sigue el GPS */
+let wake = null;
+async function manejarDespierta(){
+  const quiere = siguiendo && watchId != null && leerOpt('ra_despierta') === '1';
+  try{
+    if(quiere && !wake && navigator.wakeLock){ wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
+    if(!quiere && wake){ await wake.release(); wake = null; }
+  }catch(e){ wake = null; }
+}
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible') manejarDespierta(); });
+
+/* ---------- respaldo ---------- */
+function descargar(nombre, texto, tipo){
+  const url = URL.createObjectURL(new Blob([texto], { type:tipo }));
+  const a = document.createElement('a'); a.href = url; a.download = nombre; document.body.appendChild(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+const hoy = () => new Date().toISOString().slice(0, 10);
+const respaldoJSON = () => JSON.stringify({ app:'ruta-austral', v:1, fecha:new Date().toISOString(), paradas:D.paradas }, null, 1);
+$('#btnExport').onclick = () => { descargar('ruta-austral-' + hoy() + '.json', respaldoJSON(), 'application/json'); toast('Respaldo descargado', 'ok'); };
+$('#btnCompartir').onclick = async () => {
+  try{
+    const f = new File([respaldoJSON()], 'ruta-austral-' + hoy() + '.json', { type:'application/json' });
+    if(navigator.canShare && navigator.canShare({ files:[f] })){ await navigator.share({ files:[f], title:'Ruta Austral', text:'Respaldo del viaje: ábrelo en Ruta Austral → Respaldo → Importar' }); }
+    else { $('#btnExport').click(); toast('Este teléfono no permite compartir archivos: se descargó para enviarlo a mano', ''); }
+  }catch(e){ if(e && e.name !== 'AbortError') toast('No se pudo compartir', 'bad'); }
+};
+function csvCampo(v){ v = String(v == null ? '' : v); return /[",\n;]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }
+$('#btnCsv').onclick = () => {
+  const r = rutaParadas();
+  const filas = [['Orden','Nombre','Latitud','Longitud','Tipo','Fecha','Noches','Camping','Costo','Notas','Links','Visitada']].concat(D.paradas.map(p => [r.indexOf(p) + 1 || '', p.nombre, p.lat, p.lng, TIPOS[p.tipo], p.fecha, p.noches, p.camping, p.costo, p.notas, p.links.map(l => l.u).join(' '), p.visitado ? 'sí' : 'no']));
+  descargar('ruta-austral-' + hoy() + '.csv', '﻿' + filas.map(f => f.map(csvCampo).join(',')).join('\n'), 'text/csv'); toast('CSV descargado', 'ok');
+};
+function xml(s){ return String(s == null ? '' : s).replace(/[<>&'"]/g, c => ({'<':'&lt;','>':'&gt;','&':'&amp;',"'":'&apos;','"':'&quot;'}[c])); }
+$('#btnKml').onclick = () => {
+  const r = rutaParadas();
+  const pts = D.paradas.filter(conCoord).map(p => {
+    const desc = [p.fecha ? 'Fecha: ' + p.fecha : '', p.camping ? 'Camping: ' + p.camping : '', p.notas, p.links.map(l => (l.t ? l.t + ': ' : '') + l.u).join('\n')].filter(Boolean).join('\n\n');
+    const n = r.indexOf(p) + 1;
+    return '<Placemark><name>' + xml((n ? n + '. ' : '') + p.nombre) + '</name><description>' + xml(desc) + '</description><Point><coordinates>' + p.lng + ',' + p.lat + ',0</coordinates></Point></Placemark>';
+  }).join('');
+  const linea = [];
+  piernas().forEach((p, i) => { const g = p.info ? p.info.g : [[p.a.lat,p.a.lng],[p.b.lat,p.b.lng]]; g.forEach((c, j) => { if(i && !j) return; linea.push(c[1] + ',' + c[0] + ',0'); }); });
+  const kml = '<?xml version="1.0" encoding="UTF-8"?><kml xmlns="http://www.opengis.net/kml/2.2"><Document><name>Ruta Austral</name>' +
+    '<Style id="r"><LineStyle><color>ff53752e</color><width>4</width></LineStyle></Style>' + pts +
+    (linea.length > 1 ? '<Placemark><name>Ruta</name><styleUrl>#r</styleUrl><LineString><tessellate>1</tessellate><coordinates>' + linea.join(' ') + '</coordinates></LineString></Placemark>' : '') + '</Document></kml>';
+  descargar('ruta-austral-' + hoy() + '.kml', kml, 'application/vnd.google-earth.kml+xml'); toast('KML descargado', 'ok');
+};
+function parseCSV(t){
+  const filas = []; let f = [], c = '', q = false;
+  for(let i = 0; i < t.length; i++){
+    const ch = t[i];
+    if(q){ if(ch === '"'){ if(t[i+1] === '"'){ c += '"'; i++; } else q = false; } else c += ch; }
+    else if(ch === '"') q = true;
+    else if(ch === ',' || ch === ';'){ f.push(c); c = ''; }
+    else if(ch === '\n'){ f.push(c); filas.push(f); f = []; c = ''; }
+    else if(ch !== '\r') c += ch;
+  }
+  if(c || f.length){ f.push(c); filas.push(f); }
+  return filas.filter(r => r.some(x => x.trim()));
+}
+$('#fileImport').onchange = async e => {
+  const file = e.target.files[0]; e.target.value = ''; if(!file) return;
+  const txt = (await file.text()).replace(/^﻿/, '');
+  let nuevas = null;
+  try{
+    if(/^\s*[{[]/.test(txt)){
+      const j = JSON.parse(txt); const arr = Array.isArray(j) ? j : j.paradas;
+      if(!Array.isArray(arr)) throw 0;
+      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
+    } else {
+      const filas = parseCSV(txt); const h = filas.shift().map(x => x.trim().toLowerCase());
+      const col = n => h.findIndex(x => n.some(y => x.startsWith(y)));
+      const iN = col(['nombre','name']), iLa = col(['lat']), iLo = col(['lon','lng']), iNo = col(['nota','descrip']), iLi = col(['link']), iCa = col(['camping']), iF = col(['fecha']);
+      if(iN < 0) throw 0;
+      nuevas = filas.map(r => nuevaParada({ nombre:(r[iN] || '').trim(), lat:iLa >= 0 && r[iLa] ? +String(r[iLa]).replace(',', '.') : null, lng:iLo >= 0 && r[iLo] ? +String(r[iLo]).replace(',', '.') : null, notas:iNo >= 0 ? (r[iNo] || '').trim() : '', camping:iCa >= 0 ? (r[iCa] || '').trim() : '', fecha:iF >= 0 ? (r[iF] || '').trim() : '', links:iLi >= 0 ? (r[iLi] || '').split(/\s+/).filter(Boolean).map(u => ({ t:'', u })) : [] })).filter(p => p.nombre);
+      nuevas.forEach(p => { if(isNaN(p.lat) || isNaN(p.lng)){ p.lat = null; p.lng = null; } });
+    }
+  }catch(err){ nuevas = null; }
+  if(!nuevas || !nuevas.length){ toast('No reconozco ese archivo', 'bad'); return; }
+  modal('<div class="modal-head"><h2>Importar ' + nuevas.length + ' paradas</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div><p>¿Reemplazar todas las paradas actuales o agregarlas al final?</p><div class="modal-foot"><button class="btn" type="button" data-cerrar>Cancelar</button><div class="btn-row"><button class="btn" type="button" id="impAdd">Agregar al final</button><button class="btn primary" type="button" id="impRep">Reemplazar</button></div></div>');
+  const hacer = rep => { const antes = D.paradas; D.paradas = rep ? nuevas : antes.concat(nuevas); guardar(); cerrarModal(); refrescar(); calcularRuta(); encuadrar(); toast('Importadas ' + nuevas.length + ' paradas', 'ok', { t:'Deshacer', fn:() => { D.paradas = antes; guardar(); refrescar(); calcularRuta(); } }); };
+  $('#impAdd').onclick = () => hacer(false); $('#impRep').onclick = () => hacer(true);
+};
+$('#optOscuro').onchange = e => { const t = e.target.checked ? 'oscuro' : 'claro'; escribirOpt('ra_tema', t); document.documentElement.setAttribute('data-theme', t === 'oscuro' ? 'dark' : 'light'); };
+$('#optDespierta').onchange = e => { escribirOpt('ra_despierta', e.target.checked ? '1' : '0'); manejarDespierta(); };
+$('#btnReset').onclick = () => confirmar('Volver a la ruta original', 'Se borran todas tus paradas, notas y links y vuelve la ruta Valdivia → Villa O\'Higgins → Cochrane. Exporta un respaldo antes si quieres conservarlas.', 'Borrar y reiniciar', () => {
+  const antes = D.paradas; D = semilla(); guardar(); refrescar(); calcularRuta();
+  toast('Ruta reiniciada', '', { t:'Deshacer', fn:() => { D.paradas = antes; guardar(); refrescar(); calcularRuta(); } });
+});
+
+/* ---------- sin señal ---------- */
+async function revisarCache(){
+  const el = $('#estadoCache');
+  try{
+    if(!('caches' in window)){ el.textContent = 'Este navegador no guarda copias sin conexión.'; return; }
+    const ks = await caches.keys(); let tiles = 0, app = false;
+    for(const k of ks){ const c = await caches.open(k); const reqs = await c.keys(); reqs.forEach(r => { if(/tile\.openstreetmap/.test(r.url)) tiles++; else app = true; }); }
+    const t = totales();
+    el.className = 'note ' + (app && tiles > 50 ? 'ok' : 'warn');
+    el.textContent = (app ? 'La app está guardada para abrir sin internet. ' : 'La app aún no está guardada: ábrela una vez más con internet. ') + tiles.toLocaleString('es-CL') + ' trozos de mapa guardados. ' + (t.faltan ? t.faltan + ' tramo(s) de la ruta aún sin calcular.' : 'La ruta por carretera está calculada y guardada.');
+  }catch(e){ el.textContent = 'No pude revisar lo guardado.'; }
+}
+
+/* ---------- arranque ---------- */
+function medir(){
+  const de = document.documentElement;
+  de.style.setProperty('--top-h', $('.topbar').getBoundingClientRect().height + 'px');
+  de.style.setProperty('--bar-h', $('#barra').getBoundingClientRect().height + 'px');
+  if(map) map.invalidateSize();
+}
+window.addEventListener('resize', medir); medir();
+if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
+ir('inicio');
+calcularRuta();
+}
+</script>
+</body>
+</html>
