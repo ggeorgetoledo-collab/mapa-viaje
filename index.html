@@ -431,7 +431,7 @@ body.navegando.vmapa #toasts{ bottom:calc(120px + env(safe-area-inset-bottom)); 
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 14 · 1-dic-2026</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 15 · 1-dic-2026</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check" style="margin-top:10px"><input type="checkbox" id="optDespierta"> Mantener pantalla encendida mientras sigo el GPS</label>
       <h3>Zona de riesgo</h3>
@@ -1095,7 +1095,7 @@ const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.k
 async function overpass(q){
   let ultimo = null;
   for(const u of OVERPASS){
-    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 30000);
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
     try{
       const r = await fetch(u, { method:'POST', body:'data=' + encodeURIComponent(q), headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, signal:ctl.signal });
       if(!r.ok){ ultimo = new Error(r.status === 429 || r.status === 504 ? 'El servicio de mapas está ocupado: intenta en un minuto.' : 'El servicio de mapas respondió con error ' + r.status + '.'); continue; }
@@ -1197,7 +1197,7 @@ function fichaCerca(x){
     (x.sub ? '<p class="dim" style="margin:0 0 6px">' + esc(x.sub.replace(/_/g, ' ').replace(/;/g, ', ')) + '</p>' : '') +
     (x.h ? '<h3>Horario</h3><p style="margin:0">' + esc(x.h) + '</p>' : '') +
     (x.tel ? '<h3>Teléfono</h3><p style="margin:0">' + esc(x.tel) + '</p>' : '') +
-    '<h3>Links</h3><div class="links-ver">' + (x.web ? '<a href="' + esc(linkSeguro(x.web)) + '" target="_blank" rel="noopener">' + esc(x.web) + '</a>' : '') + '<a href="' + esc(x.osm) + '" target="_blank" rel="noopener">Ver en OpenStreetMap</a></div>' +
+    '<h3>Links</h3><div class="links-ver">' + (x.web ? '<a href="' + esc(linkSeguro(x.web)) + '" target="_blank" rel="noopener">' + esc(x.web) + '</a>' : '') + '<a href="' + esc(x.osm) + '" target="_blank" rel="noopener">' + (x.g ? 'Ver en Google Maps' : 'Ver en OpenStreetMap') + '</a></div>' +
     '<div class="modal-foot"><div class="btn-row"><a class="btn primary" href="' + gmaps(x) + '" target="_blank" rel="noopener">Navegar</a><button class="btn" type="button" id="fcMapa">En el mapa</button></div><div class="btn-row"><button class="btn" type="button" id="fcVolver">Volver</button><button class="btn" type="button" id="fcAdd">Guardar en el viaje</button></div></div>');
   $('#fcMapa').onclick = () => mostrarCercaEnMapa([x], true);
   $('#fcAdd').onclick = () => guardarCerca(x);
@@ -1356,7 +1356,7 @@ function pintarHoja(){
     else if(m.estado === 'error') cuerpo = '<div class="empty">' + esc(m.msg || 'No se pudo buscar.') + '</div>';
     else if(!m.lista.length) cuerpo = '<div class="empty">No encontré ' + esc(C.t.toLowerCase()) + ' a menos de 15 km. Mueve el mapa y vuelve a tocar la categoría.</div>';
     else cuerpo = m.lista.slice(0, 60).map((x, i) => '<div class="st"><div class="st-n" style="background:' + C.c + ';color:' + (x.cat === 'parque' ? '#fff' : '#16201b') + '">' + C.ico + '</div><div class="st-main" data-hcer="' + i + '"><div class="st-t">' + esc(x.n) + '</div><div class="st-s">' + esc([fmtKm(x.d), x.sub && x.sub !== x.cat ? x.sub.replace(/_/g, ' ').replace(/;/g, ', ') : '', x.h].filter(Boolean).join(' · ')) + '</div></div><div class="mv" style="flex-direction:row"><button type="button" data-hadd="' + i + '" aria-label="Guardar en el viaje" style="width:40px;height:40px">＋</button></div></div>').join('');
-    c.innerHTML = '<div class="hj-h"><h3>' + esc(C.ico + ' ' + C.t) + ' cerca de ' + esc(m.o.nombre) + (m.lista ? ' · ' + m.lista.length : '') + '</h3><button class="x" type="button" id="hjCerrar" aria-label="Cerrar">✕</button></div>' + (m.aviso ? '<div class="note warn">' + esc(m.aviso) + '</div>' : '') + cuerpo + '<p class="dim tiny">Datos © OpenStreetMap. Distancias en línea recta.</p>';
+    c.innerHTML = '<div class="hj-h"><h3>' + esc(C.ico + ' ' + C.t) + ' cerca de ' + esc(m.o.nombre) + (m.lista ? ' · ' + m.lista.length : '') + '</h3><button class="x" type="button" id="hjCerrar" aria-label="Cerrar">✕</button></div>' + (m.aviso ? '<div class="note warn">' + esc(m.aviso) + '</div>' : '') + cuerpo + '<p class="dim tiny">' + (m.google ? 'Resultados de <b style="font-family:Arial,sans-serif;color:#5f6368">Google</b>' : 'Datos © OpenStreetMap') + '. Distancias en línea recta.</p>';
     $('#hjCerrar').onclick = limpiarCerca;
     c.onclick = e => {
       const v = e.target.closest('[data-hcer]'), a = e.target.closest('[data-hadd]');
@@ -1404,6 +1404,19 @@ function mostrarLugar(x){
 // Categorías (como los botones de Google Maps bajo el buscador)
 $('#mCats').innerHTML = Object.keys(CATS).map(k => '<button class="cat" type="button" data-k="' + k + '">' + CATS[k].ico + ' ' + esc(CATS[k].t) + '</button>').join('');
 $('#mCats').onclick = e => { const b = e.target.closest('[data-k]'); if(!b) return; if(b.classList.contains('on')) limpiarCerca(); else cercaMapa(b.dataset.k); };
+
+const GCAT = { comida:'restaurantes y cafés', bencina:'bencinera estación de servicio', camping:'camping', atractivo:'atractivos turísticos miradores', parque:'parque nacional reserva' };
+async function cercaGoogle(k, o){
+  const R = 15000, dLat = R / 111320, dLng = R / (111320 * Math.cos(o.lat * Math.PI / 180));
+  const r = await fetch('https://places.googleapis.com/v1/places:searchText', { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Goog-Api-Key':GK(), 'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName,places.googleMapsUri' },
+    body:JSON.stringify({ textQuery:GCAT[k], languageCode:'es', regionCode:'CL', pageSize:20, locationRestriction:{ rectangle:{ low:{ latitude:o.lat - dLat, longitude:o.lng - dLng }, high:{ latitude:o.lat + dLat, longitude:o.lng + dLng } } } }) });
+  const j = await r.json();
+  if(!r.ok) throw new Error((j.error && j.error.message) || ('error ' + r.status));
+  return (j.places || []).map(x => ({ n:(x.displayName && x.displayName.text) || '', cat:k, lat:+x.location.latitude.toFixed(6), lng:+x.location.longitude.toFixed(6),
+    d:Math.round(hav([o.lat, o.lng], [x.location.latitude, x.location.longitude])), h:'', tel:'', web:'', g:1,
+    sub:[x.primaryTypeDisplayName && x.primaryTypeDisplayName.text, x.formattedAddress].filter(Boolean).join(' · '),
+    osm:x.googleMapsUri || ('https://www.google.com/maps/search/?api=1&query=' + x.location.latitude + ',' + x.location.longitude) })).filter(x => x.n).sort((a, b) => a.d - b.d);
+}
 async function cercaMapa(k){
   if(!map) return;
   [...$('#mCats').children].forEach(b => b.classList.toggle('on', b.dataset.k === k));
@@ -1412,19 +1425,24 @@ async function cercaMapa(k){
   cercaOrigen = o; cercaCat = k; cercaRadio = 15;
   hojaModo = { tipo:'cerca', k, o, estado:'cargando' }; pintarHoja(); ponerHoja('mid');
   const key = o.lat.toFixed(3) + ',' + o.lng.toFixed(3) + ',15', cache = leerCacheCerca();
-  let r = cache[key] ? cache[key].r : null, aviso = '';
+  let r = cache[key] ? cache[key].r : null, aviso = '', google = false;
+  if(GK() && baseGoogle && navigator.onLine){
+    try{ r = await cercaGoogle(k, o); google = true; }
+    catch(e){ aviso = 'Google no respondió (' + e.message.slice(0, 80) + '); busco en OpenStreetMap.'; r = cache[key] ? cache[key].r : null; }
+    if(hojaModo.tipo !== 'cerca' || hojaModo.o !== o) return;
+  }
   if(!r){
     if(!navigator.onLine){ hojaModo = { tipo:'cerca', k, o, estado:'error', msg:'Sin conexión. Busca en esta zona cuando tengas señal: queda guardado para verlo después.' }; pintarHoja(); return; }
     try{
       r = await consultarOverpass(o, 15);
       if(r.length && !r.parcial){ const cc = leerCacheCerca(); cc[key] = { t:Date.now(), r }; try{ localStorage.setItem(CKEY, JSON.stringify(cc)); }catch(e){} }
-      aviso = r.parcial || '';
+      aviso = (aviso ? aviso + ' ' : '') + (r.parcial || '');
     }catch(e){ if(hojaModo.k === k && hojaModo.o === o){ hojaModo = { tipo:'cerca', k, o, estado:'error', msg:e.message }; pintarHoja(); } return; }
   }
   if(hojaModo.tipo !== 'cerca' || hojaModo.o !== o) return;
   cercaRes = r;
   const lista = r.filter(x => x.cat === k);
-  hojaModo = { tipo:'cerca', k, o, estado:'ok', lista, aviso }; pintarHoja();
+  hojaModo = { tipo:'cerca', k, o, estado:'ok', lista, aviso, google }; pintarHoja();
   if(lista.length) mostrarCercaEnMapa(lista, false);
 }
 function limpiarCerca(){
