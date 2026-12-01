@@ -252,6 +252,11 @@ body.vmapa .map-wrap{ top:0; }
 .sg:hover, .sg:focus{ background:var(--bg); }
 .sg-i{ width:34px; height:34px; flex:none; border-radius:50%; background:var(--bg); display:flex; align-items:center; justify-content:center; font-size:15px; font-weight:700; }
 .sg-t{ font-weight:700; }
+.uso-f{ padding:10px 0; border-bottom:1.5px solid var(--border); }
+.uso-t{ display:flex; flex-direction:column; }
+.uso-n{ display:flex; justify-content:space-between; gap:10px; flex-wrap:wrap; font-size:.9rem; margin-top:4px; }
+.uso-b{ height:8px; border-radius:4px; background:var(--bg); border:1.5px solid var(--ink); margin-top:6px; overflow:hidden; }
+.uso-b i{ display:block; height:100%; }
 .sg-fuente{ padding:6px 14px 8px; font-size:.75rem; color:var(--dim); text-align:right; } .sg-fuente b{ font-family:Arial, sans-serif; color:#5f6368; } .sg-s{ color:var(--dim); font-size:.8rem; }
 .cats{ display:flex; gap:8px; overflow-x:auto; padding:8px 2px 4px; scrollbar-width:none; }
 .cats::-webkit-scrollbar{ display:none; }
@@ -432,7 +437,9 @@ body.navegando.vmapa #toasts{ bottom:calc(120px + env(safe-area-inset-bottom)); 
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 16 · 1-dic-2026</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 17 · 1-dic-2026</p>
+      <h3>Uso de servicios</h3>
+      <div id="usoBox"></div>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check" style="margin-top:10px"><input type="checkbox" id="optDespierta"> Mantener pantalla encendida mientras sigo el GPS</label>
       <h3>Zona de riesgo</h3>
@@ -574,7 +581,7 @@ function ir(v){
   if(v === 'paradas') pintarLista();
   if(v === 'mapa'){ medir(); ponerHoja(); abrirMapa(); }
   if(v === 'sinsenal') revisarCache();
-  if(v === 'respaldo'){ pintarGoogleUI(); $('#optOscuro').checked = document.documentElement.getAttribute('data-theme') === 'dark'; $('#optDespierta').checked = leerOpt('ra_despierta') === '1'; }
+  if(v === 'respaldo'){ pintarGoogleUI(); pintarUso(); $('#optOscuro').checked = document.documentElement.getAttribute('data-theme') === 'dark'; $('#optDespierta').checked = leerOpt('ra_despierta') === '1'; }
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) ir(g.dataset.go); });
@@ -583,6 +590,40 @@ $('#pillNueva').onclick = () => editar(null, vista === 'mapa' && map ? map.getCe
 $('#btnNueva').onclick = () => editar(null);
 function leerOpt(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function escribirOpt(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
+/* ---------- Contador de uso de servicios (solo en este teléfono) ---------- */
+const UKEY = 'ra_uso';
+const hoyStr = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+let USO = null, usoT = null;
+function leerUso(){
+  if(!USO){ try{ USO = JSON.parse(leerOpt(UKEY)) || null; }catch(e){ USO = null; } }
+  const dia = hoyStr(), mes = dia.slice(0, 7);
+  if(!USO) USO = { dia, mes, d:{}, m:{}, desde:dia };
+  if(USO.mes !== mes){ USO.mes = mes; USO.m = {}; }
+  if(USO.dia !== dia){ USO.dia = dia; USO.d = {}; }
+  return USO;
+}
+function contar(k, n){
+  const u = leerUso(); n = n || 1;
+  u.d[k] = (u.d[k] || 0) + n; u.m[k] = (u.m[k] || 0) + n;
+  clearTimeout(usoT); usoT = setTimeout(() => { escribirOpt(UKEY, JSON.stringify(USO)); if(vista === 'respaldo') pintarUso(); }, 1500);
+}
+const USO_FILAS = [
+  ['places', 'Búsquedas en Google', 'buscador y categorías', 150, 5000],
+  ['routes', 'Rutas de Google', 'cálculo de tramos y navegación', 300, 10000],
+  ['tiles', 'Trozos de mapa de Google', 'cada cuadrito del mapa que se carga', 3000, 100000],
+  ['osm', 'Búsquedas en OpenStreetMap', 'gratis, sin límite de cobro', 0, 0]
+];
+function pintarUso(){
+  const box = $('#usoBox'); if(!box) return;
+  const u = leerUso(), fmt = n => (n || 0).toLocaleString('es-CL');
+  box.innerHTML = USO_FILAS.map(([k, t, s, tope, gratis]) => {
+    const d = u.d[k] || 0, m = u.m[k] || 0;
+    const pc = tope ? Math.min(100, Math.round(d * 100 / tope)) : 0;
+    return '<div class="uso-f"><div class="uso-t"><b>' + esc(t) + '</b><span class="dim tiny">' + esc(s) + '</span></div>' +
+      '<div class="uso-n"><span>Hoy <b>' + fmt(d) + '</b>' + (tope ? ' de ' + fmt(tope) : '') + '</span><span>Este mes <b>' + fmt(m) + '</b>' + (gratis ? ' de ~' + fmt(gratis) + ' gratis' : '') + '</span></div>' +
+      (tope ? '<div class="uso-b"><i style="width:' + pc + '%;background:' + (pc >= 90 ? '#c0392b' : pc >= 60 ? '#e8a33b' : '#2E7553') + '"></i></div>' : '') + '</div>';
+  }).join('') + '<p class="dim tiny" style="margin:8px 0 0">Cuenta lo que usa este teléfono desde el ' + esc(new Date(u.desde + 'T12:00:00').toLocaleDateString('es-CL')) + '. Si otra persona del grupo usa la app con tu clave, lo de su teléfono no aparece aquí. "Hoy" vuelve a cero cada día y "Este mes" el día 1. Los topes diarios los aplica Google: al llegar al tope ese servicio se detiene hasta el día siguiente, sin cobro.</p>';
+}
 
 /* ---------- inicio ---------- */
 function siguiente(){ return rutaParadas().find(p => !p.visitado) || null; }
@@ -815,6 +856,7 @@ async function aplicarBase(){
       const sat = tipoMapa() === 'satellite';
       nueva = L.tileLayer('https://tile.googleapis.com/v1/2dtiles/{z}/{x}/{y}?session=' + ses.s + '&key=' + encodeURIComponent(GK()), { maxZoom:21, maxNativeZoom:sat ? 20 : 21, attribution:'' });
       // Si Google deja de entregar trozos (cuota diaria, clave), se pasa solo a OpenStreetMap por 30 minutos
+      nueva.on('tileload', () => contar('tiles'));
       nueva.on('tileerror', () => {
         if(!navigator.onLine) return;
         const ahora = Date.now(); erroresTiles = erroresTiles.filter(t => ahora - t < 20000); erroresTiles.push(ahora);
@@ -872,6 +914,7 @@ const MANIOBRA = { TURN_LEFT:['turn','left'], TURN_RIGHT:['turn','right'], TURN_
 async function rutaGoogle(a, b){
   const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 20000);
   try{
+    contar('routes');
     const r = await fetch('https://routes.googleapis.com/directions/v2:computeRoutes', { method:'POST', signal:ctl.signal,
       headers:{ 'Content-Type':'application/json', 'X-Goog-Api-Key':GK(), 'X-Goog-FieldMask':'routes.distanceMeters,routes.duration,routes.polyline.encodedPolyline,routes.legs.steps.distanceMeters,routes.legs.steps.startLocation,routes.legs.steps.navigationInstruction' },
       body:JSON.stringify({ origin:{ location:{ latLng:{ latitude:a[0], longitude:a[1] } } }, destination:{ location:{ latLng:{ latitude:b[0], longitude:b[1] } } }, travelMode:'DRIVE', routingPreference:'TRAFFIC_UNAWARE', languageCode:'es-419', units:'METRIC' }) });
@@ -1118,6 +1161,7 @@ function clasificar(t){
 }
 const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
 async function overpass(q){
+  contar('osm');
   let ultimo = null;
   for(const u of OVERPASS){
     const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
@@ -1434,6 +1478,7 @@ $('#mCats').onclick = e => { const b = e.target.closest('[data-k]'); if(!b) retu
 const GCAT = { comida:'restaurantes y cafés', bencina:'bencinera estación de servicio', camping:'camping', atractivo:'atractivos turísticos miradores', parque:'parque nacional reserva' };
 async function cercaGoogle(k, o){
   const R = 15000, dLat = R / 111320, dLng = R / (111320 * Math.cos(o.lat * Math.PI / 180));
+  contar('places');
   const r = await fetch('https://places.googleapis.com/v1/places:searchText', { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Goog-Api-Key':GK(), 'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName,places.googleMapsUri' },
     body:JSON.stringify({ textQuery:GCAT[k], languageCode:'es', regionCode:'CL', pageSize:20, locationRestriction:{ rectangle:{ low:{ latitude:o.lat - dLat, longitude:o.lng - dLng }, high:{ latitude:o.lat + dLat, longitude:o.lng + dLng } } } }) });
   const j = await r.json();
@@ -1502,6 +1547,7 @@ async function buscarWeb(q){
   let res = null, fuente = 'osm', aviso = '';
   if(GK() && baseGoogle){
     try{
+      contar('places');
       const r = await fetch('https://places.googleapis.com/v1/places:searchText', { method:'POST', headers:{ 'Content-Type':'application/json', 'X-Goog-Api-Key':GK(), 'X-Goog-FieldMask':'places.displayName,places.formattedAddress,places.location,places.primaryTypeDisplayName' },
         body:JSON.stringify({ textQuery:q, languageCode:'es', regionCode:'CL', pageSize:8, locationBias:{ circle:{ center:{ latitude:c.lat, longitude:c.lng }, radius:50000 } } }) });
       const j = await r.json();
@@ -1512,6 +1558,7 @@ async function buscarWeb(q){
   }
   if(!res){
     try{
+      contar('osm');
       const u = 'https://nominatim.openstreetmap.org/search?format=jsonv2&limit=6&accept-language=es&countrycodes=cl,ar&q=' + encodeURIComponent(q) + '&viewbox=' + (c.lng - 4) + ',' + (c.lat + 4) + ',' + (c.lng + 4) + ',' + (c.lat - 4);
       res = (await (await fetch(u)).json()).map(x => ({ nombre:x.name || x.display_name.split(',')[0], det:x.display_name.split(',').slice(1, 4).join(',').trim(), lat:+x.lat, lng:+x.lon }));
     }catch(e){ if(caja()) $('#sgWeb').innerHTML = '<div class="sg"><div class="sg-i">⚠</div><div class="sg-s">No se pudo buscar lugares ahora</div></div>'; return; }
