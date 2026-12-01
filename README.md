@@ -7,8 +7,9 @@ App web instalable (PWA) para el viaje por la Carretera Austral: Valdivia → Vi
 - Notas, links, camping, fecha, noches y costo por parada.
 - Ruta por carretera calculada con OSRM y guardada para usar sin señal.
 - Botón "Navegar" que abre Google Maps o Waze.
+- Grupo de viaje: el viaje se guarda en Google Drive y se comparte por correo; todos los integrantes ven y editan lo mismo, con sincronización automática y combinación de cambios parada por parada.
 - Respaldo: exportar/importar JSON o CSV, compartir con otro teléfono, exportar KML para Google My Maps.
 
-Los datos del viaje se guardan solo en el teléfono (localStorage), no en este repositorio.
+Los datos del viaje se guardan en el teléfono y, si se crea un grupo, en un archivo del Google Drive de quien lo creó. Nunca en este repositorio.
 
 Abrir: https://ggeorgetoledo-collab.github.io/mapa-viaje/
