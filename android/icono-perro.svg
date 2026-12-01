@@ -9,11 +9,11 @@
   <path d="M168 170 C110 170 82 240 92 320 C100 380 140 400 160 380 C182 356 190 290 196 230 Z" fill="#141414"/>
   <path d="M344 170 C402 170 430 240 420 320 C412 380 372 400 352 380 C330 356 322 290 316 230 Z" fill="#141414"/>
   <!-- cabeza -->
-  <path d="M256 104 C330 104 352 160 350 214 C348 262 326 290 316 312 L196 312 C186 290 164 262 162 214 C160 160 182 104 256 104 Z" fill="url(#cab)"/>
-  <!-- hocico largo café -->
-  <path d="M210 250 C224 236 288 236 302 250 C318 268 312 330 300 372 C292 404 220 404 212 372 C200 330 194 268 210 250 Z" fill="url(#hoc)"/>
-  <!-- franja negra del puente de la nariz -->
-  <path d="M240 240 C250 234 262 234 272 240 L262 292 C258 298 254 298 250 292 Z" fill="#141414" opacity=".8"/>
+  <path d="M256 104 C330 104 352 160 350 214 C348 262 326 290 316 312 C306 352 206 352 196 312 C186 290 164 262 162 214 C160 160 182 104 256 104 Z" fill="url(#cab)"/>
+  <!-- hocico café -->
+  <path d="M224 252 C234 242 278 242 288 252 C300 268 298 318 290 340 C282 362 230 362 222 340 C214 318 212 268 224 252 Z" fill="url(#hoc)"/>
+  <!-- puente negro de la nariz -->
+  <path d="M246 246 C252 242 260 242 266 246 L261 282 C258 287 254 287 251 282 Z" fill="#141414" opacity=".75"/>
   <!-- cejas café -->
   <ellipse cx="212" cy="178" rx="20" ry="12" fill="#c47a3d" transform="rotate(-12 212 178)"/>
   <ellipse cx="300" cy="178" rx="20" ry="12" fill="#c47a3d" transform="rotate(12 300 178)"/>
@@ -23,8 +23,8 @@
   <circle cx="214" cy="211" r="10" fill="#0a0a0a"/><circle cx="298" cy="211" r="10" fill="#0a0a0a"/>
   <circle cx="220" cy="204" r="5" fill="#fff"/><circle cx="304" cy="204" r="5" fill="#fff"/>
   <!-- nariz -->
-  <path d="M226 362 C226 344 286 344 286 362 C286 380 270 392 256 392 C242 392 226 380 226 362 Z" fill="#0c0c0c"/>
-  <ellipse cx="246" cy="356" rx="9" ry="5" fill="#fff" opacity=".35"/>
+  <path d="M236 330 C236 317 276 317 276 330 C276 343 266 351 256 351 C246 351 236 343 236 330 Z" fill="#0c0c0c"/>
+  <ellipse cx="249" cy="326" rx="6" ry="3.5" fill="#fff" opacity=".35"/>
   <!-- boca -->
-  <path d="M256 392 L256 404 M256 404 C248 412 236 410 232 402 M256 404 C264 412 276 410 280 402" stroke="#5a3214" stroke-width="5" fill="none" stroke-linecap="round"/>
+  <path d="M256 351 L256 359 M256 359 C250 365 242 364 239 358 M256 359 C262 365 270 364 273 358" stroke="#5a3214" stroke-width="4" fill="none" stroke-linecap="round"/>
 </svg>
