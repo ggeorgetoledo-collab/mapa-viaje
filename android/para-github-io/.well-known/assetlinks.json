@@ -1,0 +1,10 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": { "namespace": "android_app", "package_name": "cl.gtoledo.registroclases", "sha256_cert_fingerprints": ["D3:93:6F:F5:80:25:CA:3F:1A:66:92:17:4C:35:75:77:F3:B8:59:8E:15:98:13:31:72:6D:0D:4B:1D:34:BB:04"] }
+  },
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": { "namespace": "android_app", "package_name": "cl.gtoledo.rutaaustral", "sha256_cert_fingerprints": ["27:16:2D:38:22:DB:B6:ED:FB:51:11:3E:A2:37:83:50:F0:ED:C5:58:AF:D1:00:95:8C:2F:EE:BB:E2:BD:55:6C"] }
+  }
+]
