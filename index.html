@@ -160,6 +160,28 @@ textarea{ min-height:110px; resize:vertical; }
 .pin.next{ outline:3px solid #2a68d1; outline-offset:2px; }
 .pin-c{ width:28px; height:28px; border-radius:8px; border:2px solid #16201b; box-shadow:2px 2px 0 #16201b; display:flex; align-items:center; justify-content:center; font-size:14px; font-weight:700; }
 #btnCerca{ background:#e8743b; color:#fff; }
+/* Modo manejo */
+body.navegando .topbar, body.navegando #barra, body.navegando .map-card, body.navegando .map-tools{ display:none !important; }
+body.navegando .map-wrap{ top:0; bottom:0; }
+#navUI{ position:absolute; inset:0; z-index:650; pointer-events:none; }
+.nv-top{ position:absolute; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); display:flex; gap:12px; align-items:center; background:#2E7553; color:#fff; border:3px solid #16201b; border-radius:18px; box-shadow:4px 4px 0 #16201b; padding:12px 14px; pointer-events:auto; }
+.nv-ico{ width:64px; height:64px; flex:none; display:flex; align-items:center; justify-content:center; }
+.nv-ico svg{ width:60px; height:60px; stroke:#fff; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+.nv-d{ font-size:clamp(1.8rem, 9vw, 2.6rem); font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
+.nv-i{ font-size:1.12rem; font-weight:600; line-height:1.2; margin-top:4px; overflow-wrap:anywhere; }
+.nv-luego{ position:absolute; left:10px; top:calc(120px + env(safe-area-inset-top)); background:#16201b; color:#fff; border-radius:0 0 12px 12px; padding:6px 12px; font-weight:600; font-size:.88rem; max-width:calc(100% - 20px); pointer-events:auto; }
+.nv-aviso{ position:absolute; left:50%; transform:translateX(-50%); top:calc(150px + env(safe-area-inset-top)); background:#ffcf33; color:#16201b; border:2.5px solid #16201b; border-radius:999px; padding:6px 14px; font-weight:700; font-size:.9rem; white-space:nowrap; pointer-events:auto; }
+.nv-bot{ position:absolute; left:10px; right:10px; bottom:calc(12px + env(safe-area-inset-bottom)); display:flex; align-items:center; gap:10px; background:var(--card); color:var(--text); border:3px solid #16201b; border-radius:18px; box-shadow:4px 4px 0 #16201b; padding:10px; pointer-events:auto; }
+.nv-vel{ width:58px; height:58px; flex:none; border-radius:50%; border:3px solid #16201b; background:#fff; color:#16201b; display:flex; flex-direction:column; align-items:center; justify-content:center; line-height:1; }
+.nv-vel b{ font-size:1.25rem; } .nv-vel span{ font-size:.62rem; font-weight:700; }
+.nv-res{ flex:1; }
+.nv-eta{ font-size:1.3rem; font-weight:700; color:var(--ok); line-height:1.1; }
+.nv-rest{ font-size:.86rem; color:var(--dim); font-weight:600; }
+.nv-b{ height:46px; min-width:46px; flex:none; border-radius:999px; border:2.5px solid #16201b; background:var(--card); color:var(--text); font:inherit; font-weight:700; cursor:pointer; display:flex; align-items:center; justify-content:center; padding:0 10px; }
+.nv-b svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
+.nv-salir{ background:#f4b4ae; color:#7a1a1a; }
+.nv-b.on{ background:#7cc0f5; color:#16201b; }
+.me.nav{ width:26px; height:26px; background:#2a68d1; border:4px solid #fff; box-shadow:0 0 0 3px #16201b, 0 0 0 12px rgba(42,104,209,.2); }
 /* Rueda de opciones (mantener presionada una parada) */
 .rueda{ position:absolute; inset:0; z-index:700; background:rgba(15,18,25,0); transition:background .15s; touch-action:none; }
 .rueda.on{ background:rgba(15,18,25,0.35); }
@@ -248,6 +270,18 @@ textarea{ min-height:110px; resize:vertical; }
   <div class="map-wrap">
     <div id="map"></div>
     <div class="map-card" id="mapCard"></div>
+    <div id="navUI" class="hidden">
+      <div class="nv-top"><div class="nv-ico" id="nvIco"></div><div class="nv-tx"><div class="nv-d" id="nvDist">—</div><div class="nv-i" id="nvInstr">Buscando GPS…</div></div></div>
+      <div class="nv-luego hidden" id="nvLuego"></div>
+      <div class="nv-aviso hidden" id="nvAviso"></div>
+      <div class="nv-bot">
+        <div class="nv-vel" id="nvVel"><b>—</b><span>km/h</span></div>
+        <div class="nv-res"><div class="nv-eta" id="nvEta">—</div><div class="nv-rest" id="nvRest">Calculando ruta…</div></div>
+        <button type="button" class="nv-b" id="nvVoz" aria-label="Voz"></button>
+        <button type="button" class="nv-b" id="nvVista" aria-label="Ver ruta completa"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>
+        <button type="button" class="nv-b nv-salir" id="nvSalir">Salir</button>
+      </div>
+    </div>
     <div class="map-tools">
       <button type="button" id="btnLimpiar" class="hidden" title="Quitar resultados del mapa" aria-label="Quitar resultados del mapa"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button>
       <button type="button" id="btnCerca" title="Qué hay cerca" aria-label="Qué hay cerca"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6"/><path d="M20 20l-4.5-4.5"/></svg></button>
@@ -450,7 +484,8 @@ function pintarInicio(){
   let dist = '';
   if(sig && miPos) dist = fmtKm(hav(miPos, [sig.lat, sig.lng])) + ' en línea recta desde ti';
   $('#caja').innerHTML = '<div><div class="caja-l">' + (sig ? 'Próxima parada' : 'Viaje completo') + '</div><div class="caja-n">' + esc(sig ? sig.nombre : '¡Llegaste!') + '</div><div class="caja-s">' + esc(sig ? ([fmtFecha(sig.fecha), dist].filter(Boolean).join(' · ') || 'Toca Navegar para abrir la ruta en Google Maps') : 'Todas las paradas marcadas como visitadas') + '</div></div>' +
-    (sig ? '<div class="btn-row"><a class="btn" href="' + gmaps(sig) + '" target="_blank" rel="noopener">Navegar</a><button class="btn" type="button" id="cajaVer">Ver ficha</button></div>' : '');
+    (sig ? '<div class="btn-row"><button class="btn" type="button" id="cajaNav">Manejar</button><button class="btn" type="button" id="cajaVer">Ver ficha</button></div>' : '');
+  if(sig) $('#cajaNav').onclick = () => iniciarNav(sig);
   if(sig) $('#cajaVer').onclick = () => ver(sig.id);
   $('#tiles').innerHTML = [
     [fmtKm(t.m), t.faltan ? 'Distancia (aprox.)' : 'Distancia por carretera'],
@@ -512,7 +547,8 @@ function ver(id){
     '<h3>Notas</h3>' + (p.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(p.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas todavía.</p>') +
     (p.links.length ? '<h3>Links</h3><div class="links-ver">' + p.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
     '<label class="check" style="margin-top:14px"><input type="checkbox" id="vVis" ' + (p.visitado ? 'checked' : '') + '> Ya pasé por aquí</label>' +
-    '<div class="modal-foot"><div class="btn-row">' + (conCoord(p) ? '<a class="btn primary" href="' + gmaps(p) + '" target="_blank" rel="noopener">Navegar</a><a class="btn" href="' + waze(p) + '" target="_blank" rel="noopener">Waze</a><button class="btn" type="button" id="vMapa">En el mapa</button>' : '') + '</div><div class="btn-row">' + (conCoord(p) ? '<button class="btn" type="button" id="vCerca">Qué hay cerca</button>' : '') + '<button class="btn" type="button" id="vEditar">Editar</button></div></div>');
+    '<div class="modal-foot"><div class="btn-row">' + (conCoord(p) ? '<button class="btn primary" type="button" id="vNav">Manejar</button><a class="btn" href="' + gmaps(p) + '" target="_blank" rel="noopener">Google Maps</a><a class="btn" href="' + waze(p) + '" target="_blank" rel="noopener">Waze</a><button class="btn" type="button" id="vMapa">En el mapa</button>' : '') + '</div><div class="btn-row">' + (conCoord(p) ? '<button class="btn" type="button" id="vCerca">Qué hay cerca</button>' : '') + '<button class="btn" type="button" id="vEditar">Editar</button></div></div>');
+  if(conCoord(p)) $('#vNav').onclick = () => { cerrarModal(); iniciarNav(p); };
   if(conCoord(p)) $('#vCerca').onclick = () => buscarCerca({ lat:p.lat, lng:p.lng, nombre:p.nombre });
   $('#vVis').onchange = e => { p.visitado = e.target.checked; tocar(p); guardar(); refrescar(); };
   $('#vEditar').onclick = () => editar(p.id);
@@ -593,11 +629,11 @@ async function calcularRuta(forzar){
   for(const p of ps){
     if(!navigator.onLine){ falla++; continue; }
     try{
-      const url = 'https://router.project-osrm.org/route/v1/driving/' + p.a.lng + ',' + p.a.lat + ';' + p.b.lng + ',' + p.b.lat + '?overview=simplified&geometries=geojson';
+      const url = 'https://router.project-osrm.org/route/v1/driving/' + p.a.lng + ',' + p.a.lat + ';' + p.b.lng + ',' + p.b.lat + '?overview=simplified&geometries=geojson&steps=true';
       const r = await fetch(url); const j = await r.json();
       if(j.code !== 'Ok' || !j.routes || !j.routes[0]) throw 0;
       const rt = j.routes[0];
-      RUTAS[p.k] = { m:Math.round(rt.distance), s:Math.round(rt.duration), g:rt.geometry.coordinates.map(c => [+c[1].toFixed(5), +c[0].toFixed(5)]) };
+      RUTAS[p.k] = { m:Math.round(rt.distance), s:Math.round(rt.duration), g:rt.geometry.coordinates.map(c => [+c[1].toFixed(5), +c[0].toFixed(5)]), st:pasosCompactos(rt) };
       guardarRutas(); pintarMapa();
       await new Promise(res => setTimeout(res, 350));
     }catch(e){ falla++; }
@@ -683,7 +719,7 @@ const RICO = {
 };
 function opcionesRueda(p){
   return [
-    { k:'nav', t:'Navegar', c:'#2E7553', ico:'#fff', fn:() => abrirFuera(gmaps(p)) },
+    { k:'nav', t:'Manejar', c:'#2E7553', ico:'#fff', fn:() => iniciarNav(p) },
     { k:'ver', t:'Ficha', c:'#7cc0f5', fn:() => ver(p.id) },
     { k:'edit', t:'Editar', c:'#ffcf33', fn:() => editar(p.id) },
     { k:'vis', t:p.visitado ? 'No visitada' : 'Visitada', c:p.visitado ? '#fff' : '#ffcf33', fn:() => { p.visitado = !p.visitado; tocar(p); guardar(); refrescar(); toast(p.visitado ? p.nombre + ': visitada' : p.nombre + ': pendiente', 'ok'); } },
@@ -906,7 +942,205 @@ function pintarTarjeta(){
   const sig = siguiente();
   if(!sig){ $('#mapCard').innerHTML = '<div class="mc-main"><div class="mc-t">Sin paradas pendientes</div><div class="mc-s">Toca el mapa para agregar una.</div></div>'; return; }
   const d = miPos ? fmtKm(hav(miPos, [sig.lat, sig.lng])) + ' en línea recta' : 'Activa el GPS para ver la distancia';
-  $('#mapCard').innerHTML = '<div class="pin next" style="flex:none">' + (rutaParadas().indexOf(sig) + 1) + '</div><div class="mc-main"><div class="mc-t">' + esc(sig.nombre) + '</div><div class="mc-s">' + esc(d) + '</div></div><a class="btn sm primary" href="' + gmaps(sig) + '" target="_blank" rel="noopener">Navegar</a>';
+  $('#mapCard').innerHTML = '<div class="pin next" style="flex:none">' + (rutaParadas().indexOf(sig) + 1) + '</div><div class="mc-main"><div class="mc-t">' + esc(sig.nombre) + '</div><div class="mc-s">' + esc(d) + '</div></div><button class="btn sm primary" type="button" id="mcNav">Manejar</button>';
+  $('#mcNav').onclick = () => iniciarNav(sig);
+}
+
+/* ---------- modo manejo: indicaciones paso a paso ----------
+   Ruta desde tu posición con OSRM (datos de OpenStreetMap). Sin señal usa el tramo guardado entre paradas. */
+const LADO = { left:'a la izquierda', right:'a la derecha', 'slight left':'levemente a la izquierda', 'slight right':'levemente a la derecha', 'sharp left':'cerrado a la izquierda', 'sharp right':'cerrado a la derecha', straight:'derecho', uturn:'en U' };
+const ORD = ['', 'primera', 'segunda', 'tercera', 'cuarta', 'quinta', 'sexta', 'séptima', 'octava'];
+function pasosCompactos(rt){
+  const out = [];
+  (rt.legs || []).forEach(l => (l.steps || []).forEach(s => {
+    const m = s.maneuver || {};
+    out.push({ t:m.type, m:m.modifier || '', n:s.name || s.ref || '', x:m.exit || 0, f:s.mode === 'ferry' ? 1 : 0, l:[+m.location[1].toFixed(5), +m.location[0].toFixed(5)], d:Math.round(s.distance) });
+  }));
+  return out;
+}
+function textoPaso(s){
+  const lado = LADO[s.m] || '', por = s.n ? ' por ' + s.n : '';
+  if(s.f) return 'Toma el ferry' + (s.n ? ' ' + s.n : '');
+  switch(s.t){
+    case 'depart': return 'Sal' + (s.n ? ' por ' + s.n : '');
+    case 'arrive': return 'Llegas a tu destino';
+    case 'turn': return s.m === 'uturn' ? 'Da la vuelta en U' : (s.m === 'straight' ? 'Sigue derecho' + por : 'Gira ' + lado + por);
+    case 'new name': return 'Continúa' + (s.n ? ' por ' + s.n : '');
+    case 'continue': return (s.m && s.m !== 'straight' ? 'Sigue ' + lado : 'Sigue derecho') + por;
+    case 'merge': return 'Incorpórate ' + lado + por;
+    case 'on ramp': return 'Toma el acceso ' + lado + por;
+    case 'off ramp': return 'Toma la salida ' + lado + por;
+    case 'fork': return 'En la bifurcación, mantente ' + lado + por;
+    case 'end of road': return 'Al final del camino, gira ' + lado + por;
+    case 'roundabout': case 'rotary': return 'En la rotonda, toma la ' + (ORD[s.x] || s.x + 'ª') + ' salida' + por;
+    case 'roundabout turn': return 'En la rotonda, gira ' + lado + por;
+    case 'exit roundabout': case 'exit rotary': return 'Sal de la rotonda' + por;
+    default: return (s.m && s.m !== 'straight' ? 'Sigue ' + lado : 'Sigue derecho') + por;
+  }
+}
+function iconoPaso(s){
+  const f = (d) => '<svg viewBox="0 0 48 48">' + d + '</svg>';
+  if(!s) return f('<circle cx="24" cy="24" r="6"/>');
+  if(s.f) return f('<path d="M8 30h32l-4 8H12zM14 30V18h20v12M24 18v-8"/>');
+  if(s.t === 'arrive') return f('<path d="M14 42V8M14 8h22l-5 7 5 7H14"/>');
+  if(s.t === 'roundabout' || s.t === 'rotary' || s.t === 'roundabout turn') return f('<circle cx="24" cy="26" r="8"/><path d="M24 44V34M30 20l8-8M38 12h-7M38 12v7"/>');
+  const R = { straight:'<path d="M24 42V8M14 18l10-10 10 10"/>', left:'<path d="M30 42V24a6 6 0 0 0-6-6H10M18 10l-8 8 8 8"/>', right:'<path d="M18 42V24a6 6 0 0 1 6-6h14M30 10l8 8-8 8"/>',
+    'slight left':'<path d="M28 42V26L16 12M14 22V12h10"/>', 'slight right':'<path d="M20 42V26l12-14M34 22V12H24"/>',
+    'sharp left':'<path d="M30 8v20L12 40M12 30v10h10"/>', 'sharp right':'<path d="M18 8v20l18 12M36 30v10H26"/>', uturn:'<path d="M18 42V20a8 8 0 0 1 16 0v10M26 24l8 8 8-8"/>' };
+  return f(R[s.m] || R.straight);
+}
+function fmtDistNav(m){ if(m >= 1000) return (m / 1000).toLocaleString('es-CL', { maximumFractionDigits:m >= 10000 ? 0 : 1 }) + ' km'; if(m >= 100) return Math.round(m / 50) * 50 + ' m'; return Math.max(10, Math.round(m / 10) * 10) + ' m'; }
+function decirDist(m){ if(m >= 1000){ const k = Math.round(m / 100) / 10; return k === 1 ? '1 kilómetro' : String(k).replace('.', ',') + ' kilómetros'; } return (Math.round(m / 50) * 50 || 50) + ' metros'; }
+
+let nav = null, capaNav = null;
+const vozOn = () => leerOpt('ra_voz') !== '0';
+function hablar(t){
+  if(!vozOn() || !('speechSynthesis' in window)) return;
+  try{ speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(t); u.lang = 'es-CL'; const v = speechSynthesis.getVoices().find(v => /^es/i.test(v.lang)); if(v) u.voice = v; u.rate = 1; speechSynthesis.speak(u); }catch(e){}
+}
+function pintarVoz(){ $('#nvVoz').innerHTML = vozOn() ? '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 0 1 0 6M18.5 6.5a8 8 0 0 1 0 11"/></svg>' : '<svg viewBox="0 0 24 24"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'; }
+$('#nvVoz').onclick = () => { escribirOpt('ra_voz', vozOn() ? '0' : '1'); pintarVoz(); if(vozOn()) hablar('Voz activada'); };
+$('#nvSalir').onclick = () => terminarNav();
+$('#nvVista').onclick = () => { if(!nav || !nav.r) return; nav.vista = !nav.vista; if(nav.vista) map.fitBounds(nav.r.g, { padding:[40, 40], paddingTopLeft:[20, 150], paddingBottomRight:[20, 110] }); else if(miPos) centrarNav(); $('#nvVista').classList.toggle('on', nav.vista); };
+
+function prepararRuta(g, st, m, s, origen){
+  // Distancia acumulada de cada vértice y posición de cada maniobra sobre la línea
+  const cum = [0]; for(let i = 1; i < g.length; i++) cum.push(cum[i-1] + hav(g[i-1], g[i]));
+  let k = 0;
+  const pasos = st.map(p => {
+    let best = Infinity, bi = k;
+    for(let i = k; i < g.length && i < k + 4000; i++){ const d = hav(p.l, g[i]); if(d < best){ best = d; bi = i; } if(best < 3) break; }
+    k = bi; return Object.assign({}, p, { a:cum[bi] });
+  });
+  return { g, cum, pasos, m:m || cum[cum.length-1], s, origen };
+}
+async function rutaDesde(pos, dest){
+  try{
+    if(!navigator.onLine) throw 0;
+    const url = 'https://router.project-osrm.org/route/v1/driving/' + pos[1] + ',' + pos[0] + ';' + dest.lng + ',' + dest.lat + '?overview=full&geometries=geojson&steps=true';
+    const j = await (await fetch(url)).json();
+    if(j.code !== 'Ok' || !j.routes[0]) throw 0;
+    const rt = j.routes[0];
+    return prepararRuta(rt.geometry.coordinates.map(c => [c[1], c[0]]), pasosCompactos(rt), rt.distance, rt.duration, 'vivo');
+  }catch(e){
+    // Sin señal: tramo guardado que termina en este destino
+    const L = piernas().find(p => p.b.id === dest.id && p.info && p.info.st);
+    if(L) return prepararRuta(L.info.g, L.info.st, L.info.m, L.info.s, 'guardada');
+    return null;
+  }
+}
+async function iniciarNav(dest){
+  if(!conCoord(dest)){ toast('Esa parada no tiene ubicación', 'bad'); return; }
+  cerrarRueda(); cerrarModal();
+  if(vista !== 'mapa') ir('mapa');
+  nav = { dest, r:null, i:0, fuera:0, ultRuta:0, dichos:{}, vista:false, ultPos:null, cargando:false };
+  document.body.classList.add('navegando'); $('#navUI').classList.remove('hidden'); pintarVoz();
+  $('#nvInstr').textContent = 'Buscando GPS…'; $('#nvDist').textContent = '—'; $('#nvIco').innerHTML = iconoPaso(null);
+  $('#nvRest').textContent = 'Hacia ' + dest.nombre;
+  setTimeout(() => { map.invalidateSize(); if(miPos) centrarNav(); }, 60);
+  siguiendo = false; marcarSeguir();
+  if(!watchId) iniciarGPS(); siguiendo = false;
+  manejarDespierta(true);
+  if(miPos) await calcularNav(miPos);
+  hablar('Iniciando ruta hacia ' + dest.nombre);
+}
+async function calcularNav(pos){
+  if(!nav || nav.cargando) return;
+  nav.cargando = true; nav.ultRuta = Date.now();
+  const r = await rutaDesde(pos, nav.dest);
+  if(!nav) return;
+  nav.cargando = false;
+  if(!r){ avisoNav('Sin señal y sin ruta guardada: sigue la línea del mapa'); return; }
+  nav.r = r; nav.i = 0; nav.fuera = 0; nav.dichos = {};
+  if(!capaNav) capaNav = L.layerGroup().addTo(map);
+  capaNav.clearLayers();
+  L.polyline(r.g, { color:'#16201b', weight:11, opacity:.9 }).addTo(capaNav);
+  L.polyline(r.g, { color:'#2a68d1', weight:7 }).addTo(capaNav);
+  avisoNav(r.origen === 'guardada' ? 'Sin señal: usando la ruta guardada' : '');
+  if(miPos) navPos({ coords:{ latitude:miPos[0], longitude:miPos[1], speed:null, accuracy:ultimaPrecision || 30 } });
+}
+function avisoNav(t){ const a = $('#nvAviso'); a.textContent = t; a.classList.toggle('hidden', !t); }
+function centrarNav(){
+  if(!map || !miPos || (nav && nav.vista)) return;
+  const z = Math.max(map.getZoom(), 16), h = map.getSize().y;
+  const pt = map.project(miPos, z).subtract([0, -h * 0.18]);
+  map.setView(map.unproject(pt, z), z, { animate:true });
+}
+function proyectar(r, pos){
+  // Punto más cercano de la ruta (busca cerca del último índice para ir rápido)
+  let best = Infinity, bi = 0, bt = 0;
+  const desde = Math.max(0, (nav.i || 0) - 30), hasta = Math.min(r.g.length - 1, (nav.i || 0) + 400);
+  const busca = (a, b) => { for(let i = a; i < b; i++){
+    const A = r.g[i], B = r.g[i+1], kx = Math.cos(A[0] * Math.PI / 180);
+    const ax = 0, ay = 0, bx = (B[1] - A[1]) * kx, by = B[0] - A[0], px = (pos[1] - A[1]) * kx, py = pos[0] - A[0];
+    const L2 = bx*bx + by*by; let t = L2 ? (px*bx + py*by) / L2 : 0; t = Math.max(0, Math.min(1, t));
+    const q = [A[0] + (B[0]-A[0]) * t, A[1] + (B[1]-A[1]) * t], d = hav(pos, q);
+    if(d < best){ best = d; bi = i; bt = t; } } };
+  busca(desde, hasta);
+  if(best > 200) busca(0, r.g.length - 1);
+  nav.i = bi;
+  return { d:best, a:r.cum[bi] + (r.cum[bi+1] - r.cum[bi]) * bt };
+}
+function navPos(pos){
+  if(!nav) return;
+  const p = [pos.coords.latitude, pos.coords.longitude];
+  // Velocidad
+  let v = pos.coords.speed;
+  if((v == null || isNaN(v)) && nav.ultPos){ const dt = (Date.now() - nav.ultPos.t) / 1000; if(dt > 0.5) v = hav(nav.ultPos.p, p) / dt; }
+  if(v != null && (v > 70 || v < 0)) v = null;
+  nav.ultPos = { p, t:Date.now() };
+  $('#nvVel').innerHTML = '<b>' + (v != null && !isNaN(v) ? Math.round(v * 3.6) : '—') + '</b><span>km/h</span>';
+  if(yo) yo.setIcon(L.divIcon({ className:'', html:'<div class="me nav"></div>', iconSize:[26,26], iconAnchor:[13,13] }));
+  centrarNav();
+  if(!nav.r){ if(!nav.cargando) calcularNav(p); return; }
+  const r = nav.r, pr = proyectar(r, p);
+  // ¿Fuera de la ruta?
+  const tol = r.origen === 'vivo' ? 60 : 150;
+  if(pr.d > tol + Math.min(ultimaPrecision || 0, 60)){
+    nav.fuera++;
+    if(nav.fuera >= 3 && navigator.onLine && Date.now() - nav.ultRuta > 15000){ avisoNav('Recalculando ruta…'); hablar('Recalculando'); calcularNav(p); return; }
+    avisoNav(navigator.onLine ? 'Fuera de la ruta' : 'Fuera de la ruta guardada');
+  } else { nav.fuera = 0; if(r.origen === 'vivo') avisoNav(''); }
+  // Llegada
+  const dDest = hav(p, [nav.dest.lat, nav.dest.lng]);
+  if(dDest < 40 || r.m - pr.a < 25){ llegar(); return; }
+  // Próxima maniobra
+  const k = r.pasos.findIndex(s => s.a > pr.a + 8 && s.t !== 'depart');
+  const s = k >= 0 ? r.pasos[k] : r.pasos[r.pasos.length - 1];
+  const falta = Math.max(0, (k >= 0 ? s.a : r.m) - pr.a);
+  $('#nvIco').innerHTML = iconoPaso(s);
+  $('#nvDist').textContent = fmtDistNav(falta);
+  $('#nvInstr').textContent = textoPaso(s);
+  const sig = k >= 0 ? r.pasos[k + 1] : null;
+  const lu = $('#nvLuego');
+  if(sig && sig.t !== 'arrive' && sig.a - s.a < 400){ lu.textContent = 'Luego: ' + textoPaso(sig).toLowerCase(); lu.classList.remove('hidden'); } else lu.classList.add('hidden');
+  // Voz: a 1 km (si el tramo es largo), a 300 m y al llegar a la maniobra
+  const ds = nav.dichos[k] || (nav.dichos[k] = {});
+  if(!ds.lejos && falta > 700 && falta < 1300 && s.a - (r.pasos[k-1] ? r.pasos[k-1].a : 0) > 2000){ ds.lejos = 1; hablar('En ' + decirDist(falta) + ', ' + textoPaso(s).toLowerCase()); }
+  else if(!ds.cerca && falta <= 320 && falta > 70){ ds.cerca = 1; hablar('En ' + decirDist(falta) + ', ' + textoPaso(s).toLowerCase()); }
+  else if(!ds.ahora && falta <= 45){ ds.ahora = 1; hablar(textoPaso(s)); }
+  // Resumen: llegada estimada, tiempo y distancia restantes
+  const resta = Math.max(0, r.m - pr.a), seg = r.s ? r.s * resta / r.m : resta / 13;
+  const eta = new Date(Date.now() + seg * 1000);
+  $('#nvEta').textContent = 'Llegas ' + eta.toLocaleTimeString('es-CL', { hour:'2-digit', minute:'2-digit', hour12:false });
+  $('#nvRest').textContent = fmtH(seg) + ' · ' + fmtKm(resta) + ' · ' + nav.dest.nombre;
+}
+function llegar(){
+  const d = nav.dest; hablar('Llegaste a ' + d.nombre);
+  terminarNav(true);
+  modal('<div class="modal-head"><h2>Llegaste a ' + esc(d.nombre) + '</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div><p>¿La marco como visitada?</p><div class="modal-foot"><button class="btn" type="button" data-cerrar>Ahora no</button><div class="btn-row">' + (d.visitado ? '' : '<button class="btn primary" type="button" id="llVis">Marcar visitada</button>') + '<button class="btn" type="button" id="llSig">Ir a la siguiente</button></div></div>');
+  if($('#llVis')) $('#llVis').onclick = () => { d.visitado = true; tocar(d); guardar(); refrescar(); cerrarModal(); toast(d.nombre + ': visitada', 'ok'); };
+  $('#llSig').onclick = () => { if(!d.visitado && d.enRuta){ d.visitado = true; tocar(d); guardar(); refrescar(); } const s = siguiente(); cerrarModal(); if(s) iniciarNav(s); else toast('No quedan paradas pendientes', 'ok'); };
+}
+function terminarNav(silencio){
+  nav = null;
+  try{ speechSynthesis.cancel(); }catch(e){}
+  if(capaNav) capaNav.clearLayers();
+  if(yo) yo.setIcon(L.divIcon({ className:'', html:'<div class="me"></div>', iconSize:[20,20], iconAnchor:[10,10] }));
+  document.body.classList.remove('navegando'); $('#navUI').classList.add('hidden'); avisoNav('');
+  manejarDespierta();
+  setTimeout(() => { if(map) map.invalidateSize(); pintarTarjeta(); }, 60);
+  if(!silencio) toast('Navegación terminada', '');
 }
 
 /* ---------- GPS ---------- */
@@ -921,7 +1155,8 @@ function iniciarGPS(){
     if(map && window.L){
       if(!yo){ yo = L.marker(miPos, { icon:L.divIcon({ className:'', html:'<div class="me"></div>', iconSize:[20,20], iconAnchor:[10,10] }), zIndexOffset:1000 }).addTo(map); yoCirc = L.circle(miPos, { radius:pos.coords.accuracy, color:'#2a68d1', weight:1, fillOpacity:.12 }).addTo(map); }
       else { yo.setLatLng(miPos); yoCirc.setLatLng(miPos).setRadius(pos.coords.accuracy); }
-      if(siguiendo) map.setView(miPos, Math.max(map.getZoom(), 13), { animate:true });
+      if(siguiendo && !nav) map.setView(miPos, Math.max(map.getZoom(), 13), { animate:true });
+      if(nav) navPos(pos);
     }
     pintarTarjeta(); if(vista === 'inicio') pintarInicio();
   }, err => {
@@ -936,7 +1171,7 @@ $('#gpsChip').onclick = () => watchId ? detenerGPS() : (ir('mapa'), iniciarGPS()
 /* Pantalla encendida mientras se sigue el GPS */
 let wake = null;
 async function manejarDespierta(){
-  const quiere = siguiendo && watchId != null && leerOpt('ra_despierta') === '1';
+  const quiere = !!nav || (siguiendo && watchId != null && leerOpt('ra_despierta') === '1');
   try{
     if(quiere && !wake && navigator.wakeLock){ wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); }
     if(!quiere && wake){ await wake.release(); wake = null; }
