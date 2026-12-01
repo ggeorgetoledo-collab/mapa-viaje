@@ -804,7 +804,7 @@ async function rutaGoogle(a, b){
 }
 let calcG = false;
 async function calcularRutaGoogle(forzar){
-  if(calcG || !GK() || tipoMapa() === 'osm' || !navigator.onLine) return;
+  if(calcG || !GK() || tipoMapa() === 'osm' || !navigator.onLine || leerOpt('ra_grutas') === '0') return;
   calcG = true;
   let falla = 0, msg = '';
   for(const p of piernas().filter(p => forzar || !p.ig)){
@@ -825,6 +825,7 @@ function pintarGoogleUI(){
   if(gEstado.ok === false){ e.className = 'note warn'; e.textContent = gEstado.msg; return; }
   if(tipoMapa() === 'osm'){ e.className = 'note'; e.textContent = 'Clave guardada. Elegiste OpenStreetMap.'; return; }
   if(!navigator.onLine){ e.className = 'note warn'; e.textContent = 'Sin señal: se usa OpenStreetMap hasta que vuelva la conexión.'; return; }
+  if(leerOpt('ra_grutas') === '0'){ e.className = 'note warn'; e.textContent = 'Mapa de Google activo. Las rutas usan OpenStreetMap: habilita Routes API en Google Cloud y vuelve a tocar Guardar y probar.'; return; }
   e.className = 'note ok'; e.textContent = 'Google Maps activo. Rutas de Google: ' + hechos + ' de ' + n + ' tramos.';
 }
 $('#gProbar').onclick = async () => {
@@ -834,16 +835,19 @@ $('#gProbar').onclick = async () => {
   if(tipoMapa() === 'osm') escribirOpt('ra_mapa', 'roadmap');
   gEstado = { ok:null, msg:'' };
   $('#gEstado').className = 'note'; $('#gEstado').textContent = 'Probando la clave…';
-  try{
-    await sesionGoogle(tipoMapa());
-    const prueba = await rutaGoogle([-39.8174, -73.2426], [-39.8142, -73.2459]);
-    if(!prueba) throw new Error('Routes API no devolvió ruta.');
-    gEstado = { ok:true, msg:'' }; toast('La clave funciona: mapa y rutas de Google activados', 'ok');
-    if(map) aplicarBase(); calcularRutaGoogle(true); window.programarSync && window.programarSync();
-  }catch(e){ gEstado = { ok:false, msg:e.message }; }
+  let mapaOk = false, rutasOk = false, msgRutas = '';
+  try{ await sesionGoogle(tipoMapa()); mapaOk = true; }catch(e){ gEstado = { ok:false, msg:e.message }; }
+  if(mapaOk){
+    try{ rutasOk = !!(await rutaGoogle([-39.8174, -73.2426], [-39.8142, -73.2459])); }catch(e){ msgRutas = e.message; }
+    escribirOpt('ra_grutas', rutasOk ? '1' : '0');
+    gEstado = { ok:true, msg:'' };
+    toast(rutasOk ? 'La clave funciona: mapa y rutas de Google activados' : 'Mapa de Google activado. Las rutas siguen con OpenStreetMap: ' + (msgRutas || 'Routes API no respondió.'), rutasOk ? 'ok' : '');
+    if(!rutasOk){ RUTAS_G = {}; guardarRutasG(); }
+    if(map) aplicarBase(); if(rutasOk) calcularRutaGoogle(true); window.programarSync && window.programarSync();
+  }
   pintarGoogleUI();
 };
-$('#gQuitar').onclick = () => { escribirOpt('ra_gkey', ''); escribirOpt('ra_gses', 'null'); RUTAS_G = {}; guardarRutasG(); gEstado = { ok:null, msg:'' }; if(map) aplicarBase(); pintarGoogleUI(); toast('Clave quitada: vuelves a OpenStreetMap', ''); };
+$('#gQuitar').onclick = () => { escribirOpt('ra_grutas', ''); escribirOpt('ra_gkey', ''); escribirOpt('ra_gses', 'null'); RUTAS_G = {}; guardarRutasG(); gEstado = { ok:null, msg:'' }; if(map) aplicarBase(); pintarGoogleUI(); toast('Clave quitada: vuelves a OpenStreetMap', ''); };
 $('#gTipo').onclick = e => { const b = e.target.closest('button'); if(!b) return; if(b.dataset.t !== 'osm' && !GK()){ toast('Primero pega tu clave de Google', 'bad'); $('#gKey').focus(); return; } escribirOpt('ra_mapa', b.dataset.t); gEstado = { ok:null, msg:'' }; if(map) aplicarBase(); calcularRutaGoogle(); pintarGoogleUI(); };
 
 /* ---------- mapa ---------- */
@@ -1235,7 +1239,7 @@ function prepararRuta(g, st, m, s, origen){
 async function rutaDesde(pos, dest){
   try{
     if(!navigator.onLine) throw 0;
-    if(baseGoogle){ try{ const g = await rutaGoogle(pos, [dest.lat, dest.lng]); if(g) return prepararRuta(g.g, g.st, g.m, g.s, 'vivo'); }catch(e){} }
+    if(baseGoogle && leerOpt('ra_grutas') !== '0'){ try{ const g = await rutaGoogle(pos, [dest.lat, dest.lng]); if(g) return prepararRuta(g.g, g.st, g.m, g.s, 'vivo'); }catch(e){} }
     const rt = await enrutar(pos, [dest.lat, dest.lng], true);
     if(!rt) throw 0;
     return prepararRuta(rt.geometry.coordinates.map(c => [c[1], c[0]]), pasosCompactos(rt), rt.distance, rt.duration, 'vivo');
