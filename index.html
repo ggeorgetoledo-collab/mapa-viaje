@@ -132,6 +132,11 @@ textarea{ min-height:100px; resize:vertical; }
 .lg-maps{ flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:72px; padding:6px 4px; border-left:1px solid var(--border); color:var(--primary-dark); font-size:.74rem; font-weight:700; text-align:center; line-height:1.15; text-decoration:none; }
 .lg-maps svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2; stroke-linejoin:round; }
 .lg-maps:active{ background:var(--bg); }
+.grp-hw{ display:flex; align-items:flex-start; gap:4px; }
+.grp-hw .grp-h{ flex:1; }
+.st-maps{ flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:1px; width:62px; min-height:44px; padding:4px 2px; border-radius:8px; color:var(--primary-dark); font-size:.7rem; font-weight:700; text-align:center; line-height:1.1; text-decoration:none; }
+.st-maps svg{ width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2; stroke-linejoin:round; }
+.st-maps:active{ background:var(--card); }
 .lg:active{ background:var(--bg); }
 .lg-i{ width:38px; height:38px; flex:none; border-radius:9px; background:var(--primary-light); display:flex; align-items:center; justify-content:center; font-size:1.05rem; }
 .lg-i.camping{ background:#E3F1E8; } .lg-i.combustible{ background:#FBF0D2; } .lg-i.comida{ background:#FBE7DC; } .lg-i.ferry{ background:#DDEBF7; } .lg-i.atractivo{ background:var(--baker-claro); }
@@ -288,7 +293,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 22 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 23 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -382,6 +387,8 @@ function grupoDe(p, r){
   return best;
 }
 const mapsLink = p => { const l = p.links.find(x => /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(x.u)); return l ? linkSeguro(l.u) : (conCoord(p) ? 'https://www.google.com/maps/search/?api=1&query=' + p.lat + ',' + p.lng : ''); };
+const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
+const btnMaps = (p, cls) => { const ml = mapsLink(p); return ml ? '<a class="' + cls + '" href="' + esc(ml) + '" target="_blank" rel="noopener" aria-label="Ver ' + esc(p.nombre || 'lugar') + ' en Google Maps">' + PIN + 'Ver en Maps</a>' : ''; };
 const gmaps = p => 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '&travelmode=driving&dir_action=navigate';
 const waze = p => 'https://waze.com/ul?ll=' + p.lat + ',' + p.lng + '&navigate=yes';
 
@@ -440,9 +447,8 @@ function abrirGrupo(id){
 }
 function filaLugar(p, dg){
   const sub = [TIPOS[p.tipo], dg && dg.d != null ? 'a ' + fmtKm(dg.d) : '', p.camping, p.visitado ? 'visitado' : '', (p.notas || '').split('\n')[0]].filter(Boolean).join(' · ');
-  const ml = mapsLink(p);
   return '<div class="lg-fila"><button type="button" class="lg' + (p.visitado ? ' vis' : '') + '" data-ver="' + esc(p.id) + '"><span class="lg-i ' + esc(p.tipo) + '" aria-hidden="true">' + (LETRA[p.tipo] || '•') + '</span><span class="lg-tx"><span class="lg-t">' + esc(p.nombre || 'Sin nombre') + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></button>' +
-    (ml ? '<a class="lg-maps" href="' + esc(ml) + '" target="_blank" rel="noopener" aria-label="Ver ' + esc(p.nombre || 'lugar') + ' en Google Maps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Ver en Maps</a>' : '') + '</div>';
+    btnMaps(p, 'lg-maps') + '</div>';
 }
 function pintarInicio(){
   const r = rutaParadas(), sig = siguiente();
@@ -481,7 +487,7 @@ function pintarInicio(){
     const sub = [fmtFecha(s.fecha), s.noches ? s.noches + (s.noches == 1 ? ' noche' : ' noches') : '', s.visitado ? 'visitada' : ''].filter(Boolean).join(' · ');
     html += '<section class="grp' + (k === 0 ? ' pri' : '') + (k === visibles.length - 1 && !porGrupo._sin ? ' ult' : '') + (abierto ? ' abierto' : '') + '" id="g-' + esc(s.id) + '">' +
       '<div class="grp-n' + (s.visitado ? ' vis' : '') + '" aria-hidden="true">' + n + '</div>' +
-      '<button type="button" class="grp-h" data-grp="' + esc(s.id) + '" aria-expanded="' + abierto + '"><span class="tx"><span class="grp-t">' + esc(s.nombre) + '</span>' + (sub ? '<br><span class="grp-s">' + esc(sub) + '</span>' : '') + '</span><span class="grp-cont' + ((buscando ? items.length : total) ? '' : ' cero') + '">' + (buscando ? items.length : total) + '</span></button>' +
+      '<div class="grp-hw"><button type="button" class="grp-h" data-grp="' + esc(s.id) + '" aria-expanded="' + abierto + '"><span class="tx"><span class="grp-t">' + esc(s.nombre) + '</span>' + (sub ? '<br><span class="grp-s">' + esc(sub) + '</span>' : '') + '</span><span class="grp-cont' + ((buscando ? items.length : total) ? '' : ' cero') + '">' + (buscando ? items.length : total) + '</span></button>' + btnMaps(s, 'st-maps') + '</div>' +
       '<div class="grp-body">' +
       '<div class="grp-ficha">' + (s.notas ? esc(s.notas.split('\n')[0]) + ' ' : '') + '<button type="button" data-ver="' + esc(s.id) + '">Ficha de ' + esc(s.nombre) + '</button></div>' +
       (items.length ? '<div class="lugares">' + items.map(x => filaLugar(x.p, x.g)).join('') + '</div>'
@@ -512,7 +518,7 @@ function pintarLista(){
     const n = r.indexOf(p) + 1, cerca = L.filter(x => { const g = grupoDe(x, r); return g && g.s === p; }).length;
     const sub = [fmtFecha(p.fecha), p.noches ? p.noches + (p.noches == 1 ? ' noche' : ' noches') : '', cerca ? cerca + (cerca === 1 ? ' lugar' : ' lugares') : '', conCoord(p) ? '' : 'sin ubicación: no forma grupo'].filter(Boolean).join(' · ');
     return '<div class="st"><div class="st-n' + (p.visitado ? ' vis' : '') + '">' + (n || '•') + '</div>' +
-      '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + '</div><div class="st-s">' + esc(sub || 'Parada') + '</div></div>' +
+      '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + '</div><div class="st-s">' + esc(sub || 'Parada') + '</div></div>' + btnMaps(p, 'st-maps') +
       '<button type="button" class="asa" data-drag="' + i + '" aria-label="Mover ' + esc(p.nombre || 'parada') + ': arrastra, o usa las flechas del teclado"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button></div>';
   }).join('');
   $('#lista').innerHTML = filas || '<div class="empty">Aún no hay paradas. Toca “+ Parada”.</div>';
