@@ -553,7 +553,7 @@ input, select, textarea{ border:1.5px solid var(--border); border-radius:8px; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 18 · 5-dic-2026</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 19 · 5-dic-2026</p>
       <h3>Uso de servicios</h3>
       <div id="usoBox"></div>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
@@ -876,9 +876,9 @@ function leerCoords(txt){
   for(const re of pats){ const m = txt.match(re); if(m){ const a = +m[1], b = +m[2]; if(Math.abs(a) <= 90 && Math.abs(b) <= 180) return [a, b]; } }
   return null;
 }
-function editar(id, centro){
+function editar(id, centro, pre){
   const orig = id ? D.paradas.find(x => x.id === id) : null;
-  const p = orig ? JSON.parse(JSON.stringify(orig)) : nuevaParada();
+  const p = orig ? JSON.parse(JSON.stringify(orig)) : nuevaParada(pre);
   if(!orig && centro){ p.lat = +centro.lat.toFixed(6); p.lng = +centro.lng.toFixed(6); }
   if(!orig && centro && centro.tipo){ p.tipo = centro.tipo; p.enRuta = false; }
   const coordTxt = conCoord(p) ? p.lat + ', ' + p.lng : '';
@@ -928,9 +928,42 @@ function editar(id, centro){
       links:links.map(l => ({ t:l.t.trim(), u:l.u.trim() })).filter(l => l.u) });
     if(orig){ Object.assign(orig, p); tocar(orig); } else { p.pos = sigPos(); tocar(p); D.paradas.push(p); }
     guardar(); cerrarModal(); refrescar(); calcularRuta();
-    toast(orig ? 'Cambios guardados' : 'Parada agregada' + (p.enRuta ? ' al final de la ruta (usa ▲▼ para ordenarla)' : ''), 'ok');
+    toast(orig ? 'Cambios guardados' : 'Parada agregada' + (p.enRuta ? ' al final de la ruta (arrástrala en Paradas para ordenarla)' : ''), 'ok');
   });
   setTimeout(() => { if(!orig) $('#eNom').focus(); }, 50);
+}
+/* ---------- recibir un lugar compartido (Google Maps, WhatsApp, Chrome) ----------
+   Android entrega title/text/url. Maps comparte "Nombre\nDirección\nhttps://maps.app.goo.gl/…":
+   ese link corto no trae coordenadas y no se puede abrir desde aquí, así que la ubicación
+   se busca gratis en OpenStreetMap (Nominatim) con el nombre y la dirección. */
+function recibirCompartido(){
+  const q = new URLSearchParams(location.search);
+  if(!q.has('text') && !q.has('url') && !q.has('title')) return;
+  history.replaceState(null, '', location.pathname);
+  const todo = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join('\n');
+  const url = (todo.match(/https?:\/\/\S+/) || [''])[0];
+  const lineas = todo.split('\n').map(l => l.trim()).filter(l => l && !/^https?:\/\//i.test(l) && l !== url);
+  const enUrl = url.match(/\/place\/([^/@?]+)/);
+  const nombre = (q.get('title') && !/^https?:/i.test(q.get('title')) ? q.get('title').trim() : lineas[0]) || (enUrl ? decodeURIComponent(enUrl[1].replace(/\+/g, ' ')) : '');
+  const direccion = lineas.filter(l => l !== nombre).join(', ');
+  const c = leerCoords(todo);
+  const pre = { nombre, notas:direccion, enRuta:false, tipo:/camping|camp\b|hostal|hostería|cabaña/i.test(todo) ? 'camping' : /copec|shell|petrobras|bencin|servicentro|aramco|ypf/i.test(todo) ? 'combustible' : /ferry|barcaza|transbordador/i.test(todo) ? 'ferry' : /restaur|caf[eé]|comida|picada|almac[eé]n|supermercado/i.test(todo) ? 'comida' : 'atractivo', links:url ? [{ t:/google|goo\.gl/i.test(url) ? 'Google Maps' : 'Link', u:url }] : [] };
+  if(c){ pre.lat = c[0]; pre.lng = c[1]; }
+  ir('paradas');
+  editar(null, null, pre);
+  if(!$('#eRuta')) return;
+  if(c){ $('#eCoordMsg').textContent = 'Ubicación tomada del link.'; return; }
+  const busca = [nombre, direccion].filter(Boolean).join(', ');
+  if(!busca || !navigator.onLine){ $('#eCoordMsg').textContent = navigator.onLine ? 'Agrega la ubicación: usa tu GPS o pega coordenadas.' : 'Sin señal: agrega la ubicación con tu GPS o más tarde.'; return; }
+  $('#eCoordMsg').textContent = 'Buscando la ubicación en OpenStreetMap…';
+  const intentar = async t => { const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&countrycodes=cl,ar&q=' + encodeURIComponent(t)); const j = await r.json(); return j && j[0] ? [+(+j[0].lat).toFixed(6), +(+j[0].lon).toFixed(6)] : null; };
+  (async () => {
+    let p = null;
+    try{ p = await intentar(busca); if(!p && direccion){ await esperar(1100); p = await intentar(direccion); } if(!p && nombre && direccion){ await esperar(1100); p = await intentar(nombre); } }catch(e){}
+    const inp = $('#eCoord'); if(!inp) return;
+    if(p && !inp.value.trim()){ inp.value = p[0] + ', ' + p[1]; $('#eCoordMsg').textContent = 'Ubicación aproximada según OpenStreetMap: revísala en el mapa después de guardar.'; }
+    else if(!p) $('#eCoordMsg').textContent = 'No encontré la ubicación: usa tu GPS o pega coordenadas.';
+  })();
 }
 function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'paradas') pintarLista(); pintarMapa(); }
 
@@ -2308,6 +2341,7 @@ if('serviceWorker' in navigator && location.protocol === 'https:') navigator.ser
 ir(G.pendiente && !G.fileId ? 'grupo' : 'inicio');
 calcularRuta();
 pintarChip();
+recibirCompartido();
 if(G.fileId || G.pendiente) cargarGIS().then(() => { if(G.fileId && tokOk()) sincronizar({ silencioso:true }); }).catch(() => {});
 }
 </script>

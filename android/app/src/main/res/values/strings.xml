@@ -2,4 +2,5 @@
 <resources>
     <string name="app_name">Ruta Austral</string>
     <string name="asset_statements" translatable="false">[{ \"relation\": [\"delegate_permission/common.handle_all_urls\"], \"target\": { \"namespace\": \"web\", \"site\": \"https://ggeorgetoledo-collab.github.io\" } }]</string>
+    <string name="share_target" translatable="false">{\"action\":\"https://ggeorgetoledo-collab.github.io/mapa-viaje/index.html\",\"method\":\"GET\",\"params\":{\"title\":\"title\",\"text\":\"text\",\"url\":\"url\"}}</string>
 </resources>
