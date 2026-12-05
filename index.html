@@ -126,7 +126,12 @@ textarea{ min-height:100px; resize:vertical; }
 .grp:not(.abierto){ padding-bottom:8px; }
 .lugares{ background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; box-shadow:var(--shd); }
 .lg{ display:flex; align-items:center; gap:12px; padding:11px 14px; border-bottom:1px solid var(--border); cursor:pointer; background:none; width:100%; border-left:none; border-right:none; border-top:none; text-align:left; color:var(--text); font:inherit; }
-.lg:last-child{ border-bottom:none; }
+.lg-fila{ display:flex; align-items:stretch; border-bottom:1px solid var(--border); }
+.lg-fila:last-child{ border-bottom:none; }
+.lg-fila .lg{ border-bottom:none; flex:1; }
+.lg-maps{ flex:none; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; width:72px; padding:6px 4px; border-left:1px solid var(--border); color:var(--primary-dark); font-size:.74rem; font-weight:700; text-align:center; line-height:1.15; text-decoration:none; }
+.lg-maps svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2; stroke-linejoin:round; }
+.lg-maps:active{ background:var(--bg); }
 .lg:active{ background:var(--bg); }
 .lg-i{ width:38px; height:38px; flex:none; border-radius:9px; background:var(--primary-light); display:flex; align-items:center; justify-content:center; font-size:1.05rem; }
 .lg-i.camping{ background:#E3F1E8; } .lg-i.combustible{ background:#FBF0D2; } .lg-i.comida{ background:#FBE7DC; } .lg-i.ferry{ background:#DDEBF7; } .lg-i.atractivo{ background:var(--baker-claro); }
@@ -283,7 +288,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 21 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 22 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -435,7 +440,9 @@ function abrirGrupo(id){
 }
 function filaLugar(p, dg){
   const sub = [TIPOS[p.tipo], dg && dg.d != null ? 'a ' + fmtKm(dg.d) : '', p.camping, p.visitado ? 'visitado' : '', (p.notas || '').split('\n')[0]].filter(Boolean).join(' · ');
-  return '<button type="button" class="lg' + (p.visitado ? ' vis' : '') + '" data-ver="' + esc(p.id) + '"><span class="lg-i ' + esc(p.tipo) + '" aria-hidden="true">' + (LETRA[p.tipo] || '•') + '</span><span class="lg-tx"><span class="lg-t">' + esc(p.nombre || 'Sin nombre') + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></button>';
+  const ml = mapsLink(p);
+  return '<div class="lg-fila"><button type="button" class="lg' + (p.visitado ? ' vis' : '') + '" data-ver="' + esc(p.id) + '"><span class="lg-i ' + esc(p.tipo) + '" aria-hidden="true">' + (LETRA[p.tipo] || '•') + '</span><span class="lg-tx"><span class="lg-t">' + esc(p.nombre || 'Sin nombre') + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></button>' +
+    (ml ? '<a class="lg-maps" href="' + esc(ml) + '" target="_blank" rel="noopener" aria-label="Ver ' + esc(p.nombre || 'lugar') + ' en Google Maps"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>Ver en Maps</a>' : '') + '</div>';
 }
 function pintarInicio(){
   const r = rutaParadas(), sig = siguiente();
