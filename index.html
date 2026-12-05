@@ -157,6 +157,22 @@ textarea{ min-height:100px; resize:vertical; }
 #lista.arrastrando .st{ transition:transform .15s ease; -webkit-user-select:none; user-select:none; }
 #lista.arrastrando .st.arr{ transition:none; position:relative; z-index:5; background-color:var(--card); border-radius:10px; box-shadow:0 8px 22px rgba(0,0,0,.2); }
 
+/* Ir: abrir Maps o Waze con un destino */
+.seg{ display:inline-flex; background:var(--bg); border:1px solid var(--border); border-radius:8px; padding:3px; gap:2px; }
+.seg button{ border:none; background:transparent; color:var(--dim); font-weight:700; font-size:.86rem; padding:6px 10px; border-radius:6px; cursor:pointer; font-family:inherit; }
+.seg button.on{ background:var(--senal); color:#fff; }
+.ir-grande{ display:flex; align-items:center; gap:14px; width:100%; text-decoration:none; color:#fff; margin-bottom:10px; }
+.ir-grande .senal-n{ font-size:clamp(1.6rem,7.5vw,2.3rem); }
+.ir-grande small{ display:block; font-size:.9rem; font-weight:600; opacity:.9; margin-bottom:4px; }
+.ir-ruta{ width:100%; margin-bottom:18px; }
+.ir-sec{ font-size:.86rem; font-weight:700; color:var(--dim); margin:14px 0 6px; }
+.ir-sec:first-child{ margin-top:0; }
+.dest{ display:flex; align-items:center; gap:12px; padding:10px 2px; border-bottom:1px solid var(--border); text-decoration:none; color:var(--text); }
+.dest:last-child{ border-bottom:none; }
+.dest .lg-i, .dest .st-n{ width:36px; height:36px; font-size:.9rem; }
+.dest .tx{ flex:1; } .dest .t{ font-weight:700; display:block; overflow-wrap:anywhere; } .dest .s{ font-size:.82rem; color:var(--dim); }
+.dest::after{ content:''; width:18px; height:18px; flex:none; background:currentColor; opacity:.55; -webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l7.5 18.5-7.5-4-7.5 4z'/%3E%3C/svg%3E") center/contain no-repeat; mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M12 2.5l7.5 18.5-7.5-4-7.5 4z'/%3E%3C/svg%3E") center/contain no-repeat; }
+
 /* Más */
 .menu{ display:flex; flex-direction:column; background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; box-shadow:var(--shd); margin-bottom:16px; }
 .menu button{ display:flex; align-items:center; gap:12px; padding:14px 16px; border:none; border-bottom:1px solid var(--border); background:none; text-align:left; font:inherit; color:var(--text); cursor:pointer; }
@@ -196,7 +212,8 @@ textarea{ min-height:100px; resize:vertical; }
 #barra button span{ font-size:.76rem; }
 #barra button.on{ background:rgba(255,255,255,.2); border-color:#fff; }
 #barra button:not(.on):not(.nuevo){ border-color:rgba(255,255,255,.45); }
-#barra button.nuevo{ flex:1.4; flex-direction:row; gap:6px; font-size:1rem; background:#fff; color:#00553C; border-color:#fff; }
+#barra button.nuevo{ background:#fff; color:#00553C; border-color:#fff; }
+#barra .in{ gap:6px; }
 #barra button:active{ filter:brightness(.92); }
 @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
 </style>
@@ -228,6 +245,17 @@ textarea{ min-height:100px; resize:vertical; }
   </main>
 </section>
 
+<section id="v-ir" class="hidden">
+  <main>
+    <div id="irSig"></div>
+    <div class="card">
+      <div class="card-head"><h2>¿Adónde vamos?</h2><div class="seg" id="irApp" role="group" aria-label="Abrir con"><button type="button" data-app="maps">Google Maps</button><button type="button" data-app="waze">Waze</button></div></div>
+      <div class="buscar" style="margin-bottom:12px"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="irQ" type="search" placeholder="Buscar parada o lugar" autocomplete="off" aria-label="Buscar destino"></div>
+      <div id="irLista"></div>
+    </div>
+  </main>
+</section>
+
 <section id="v-grupo" class="hidden">
   <main><div id="grupoBox"></div></main>
 </section>
@@ -255,7 +283,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 20 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 21 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -267,7 +295,8 @@ textarea{ min-height:100px; resize:vertical; }
   <div class="in">
     <button type="button" data-go="inicio" id="bInicio"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span>Catálogo</span></button>
     <button type="button" data-go="ruta" id="bRuta"><svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><path d="M8 5h6a3.5 3.5 0 0 1 0 7H10a3.5 3.5 0 0 0 0 7h6"/></svg><span>Ruta</span></button>
-    <button type="button" class="nuevo" id="bNuevo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Lugar</button>
+    <button type="button" data-go="ir" id="bIr"><svg viewBox="0 0 24 24"><path d="M12 2.5l7.5 18.5-7.5-4-7.5 4z"/></svg><span>Ir</span></button>
+    <button type="button" class="nuevo" id="bNuevo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Lugar</span></button>
     <button type="button" data-go="mas" id="bMas"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>Más</span></button>
   </div>
 </nav>
@@ -348,7 +377,7 @@ function grupoDe(p, r){
   return best;
 }
 const mapsLink = p => { const l = p.links.find(x => /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(x.u)); return l ? linkSeguro(l.u) : (conCoord(p) ? 'https://www.google.com/maps/search/?api=1&query=' + p.lat + ',' + p.lng : ''); };
-const gmaps = p => 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '&travelmode=driving';
+const gmaps = p => 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '&travelmode=driving&dir_action=navigate';
 const waze = p => 'https://waze.com/ul?ll=' + p.lat + ',' + p.lng + '&navigate=yes';
 
 /* ---------- avisos ---------- */
@@ -375,9 +404,11 @@ document.addEventListener('keydown', e => { if(e.key === 'Escape') cerrarModal()
 let vista = 'inicio';
 function ir(v){
   vista = v;
-  ['inicio','ruta','grupo','mas'].forEach(x => $('#v-' + x).classList.toggle('hidden', x !== v));
+  ['inicio','ruta','ir','grupo','mas'].forEach(x => $('#v-' + x).classList.toggle('hidden', x !== v));
   $('#bInicio').classList.toggle('on', v === 'inicio');
   $('#bRuta').classList.toggle('on', v === 'ruta');
+  $('#bIr').classList.toggle('on', v === 'ir');
+  if(v === 'ir'){ $('#irQ').value = ''; pintarIr(); }
   $('#bMas').classList.toggle('on', v === 'mas' || v === 'grupo');
   if(v === 'grupo') pintarGrupo();
   if(v === 'inicio') pintarInicio();
@@ -388,7 +419,7 @@ function ir(v){
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) ir(g.dataset.go); });
 $('#bNuevo').onclick = () => editar(null, null, { enRuta:false, tipo:'atractivo' });
 $('#btnNuevaParada').onclick = () => editar(null, null, { enRuta:true, tipo:'parada' });
-function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarLista(); }
+function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarLista(); if(vista === 'ir') pintarIr(); }
 
 /* ---------- catálogo ---------- */
 let tipoF = 'todo';
@@ -521,6 +552,41 @@ $('#lista').addEventListener('click', e => { const v = e.target.closest('[data-v
     const nh = lista.querySelector('[data-drag="' + D.paradas.findIndex(p => p.id === id) + '"]'); if(nh) nh.focus();
   });
 })();
+
+/* ---------- Ir: abre Google Maps (navegación directa) o Waze con el destino ---------- */
+const appNav = () => leerOpt('ra_appnav') === 'waze' ? 'waze' : 'maps';
+const navUrl = p => appNav() === 'waze' ? waze(p) : gmaps(p);
+// Ruta con varias paradas: Maps acepta hasta 9 intermedias; el origen es donde estés
+function rutaDesde(sig){
+  const r = rutaParadas(), i = r.indexOf(sig), resto = r.slice(i).filter((p, k, a) => k === 0 || hav([p.lat, p.lng], [a[k - 1].lat, a[k - 1].lng]) > 500);
+  const tramo = resto.slice(0, 10), dest = tramo[tramo.length - 1], wp = tramo.slice(0, -1);
+  return { n:tramo.length, dest, url:'https://www.google.com/maps/dir/?api=1&destination=' + dest.lat + ',' + dest.lng + (wp.length ? '&waypoints=' + wp.map(p => p.lat + ',' + p.lng).join('%7C') : '') + '&travelmode=driving' };
+}
+function pintarIr(){
+  [...$('#irApp').children].forEach(b => b.classList.toggle('on', b.dataset.app === appNav()));
+  const r = rutaParadas(), sig = siguiente(), q = $('#irQ').value.trim().toLowerCase();
+  if(sig && !q){
+    const rd = rutaDesde(sig);
+    $('#irSig').innerHTML = '<a class="senal ir-grande" href="' + esc(navUrl(sig)) + '" target="_blank" rel="noopener"><svg class="senal-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M5 10.5L12 4l7 6.5"/></svg><span style="flex:1"><small>Navegar a la próxima parada</small><span class="senal-n" style="display:block">' + esc(sig.nombre) + '</span></span></a>' +
+      (rd.n > 1 ? '<a class="btn ir-ruta" href="' + esc(rd.url) + '" target="_blank" rel="noopener">Ver en Maps las próximas ' + rd.n + ' paradas, hasta ' + esc(rd.dest.nombre) + '</a>' : '');
+  } else $('#irSig').innerHTML = '';
+  const ok = p => conCoord(p) && (!q || (p.nombre + ' ' + p.notas + ' ' + TIPOS[p.tipo]).toLowerCase().includes(q));
+  const fila = (p, ico, sub) => '<a class="dest" href="' + esc(navUrl(p)) + '" target="_blank" rel="noopener">' + ico + '<span class="tx"><span class="t">' + esc(p.nombre || 'Sin nombre') + '</span>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</span></a>';
+  let html = '';
+  // Primero: lo que está cerca de la próxima parada; luego las paradas; luego el resto de los lugares por grupo
+  const L = lugares().filter(ok).map(p => ({ p, g:grupoDe(p, r) }));
+  if(sig && !q){
+    const cerca = L.filter(x => x.g && x.g.s === sig).sort((a, b) => a.g.d - b.g.d);
+    if(cerca.length) html += '<div class="ir-sec">Cerca de ' + esc(sig.nombre) + '</div>' + cerca.map(x => fila(x.p, '<span class="lg-i ' + esc(x.p.tipo) + '">' + (LETRA[x.p.tipo] || '•') + '</span>', [TIPOS[x.p.tipo], x.g.d != null ? 'a ' + fmtKm(x.g.d) : ''].filter(Boolean).join(' · '))).join('');
+  }
+  const ps = r.filter(ok);
+  if(ps.length) html += '<div class="ir-sec">Paradas de la ruta</div>' + ps.map(p => fila(p, '<span class="st-n' + (p.visitado ? ' vis' : '') + '">' + (r.indexOf(p) + 1) + '</span>', [p.visitado ? 'visitada' : '', fmtFecha(p.fecha)].filter(Boolean).join(' · '))).join('');
+  const resto = L.filter(x => q || !sig || !x.g || x.g.s !== sig);
+  if(resto.length) html += '<div class="ir-sec">' + (q ? 'Lugares' : 'Otros lugares guardados') + '</div>' + resto.sort((a, b) => (r.indexOf(a.g && a.g.s) - r.indexOf(b.g && b.g.s)) || ((a.g && a.g.d || 0) - (b.g && b.g.d || 0))).map(x => fila(x.p, '<span class="lg-i ' + esc(x.p.tipo) + '">' + (LETRA[x.p.tipo] || '•') + '</span>', [TIPOS[x.p.tipo], x.g ? 'cerca de ' + x.g.s.nombre : ''].filter(Boolean).join(' · '))).join('');
+  $('#irLista').innerHTML = html || '<div class="empty">' + (q ? 'Nada coincide.' : 'No hay destinos con ubicación.') + '</div>';
+}
+$('#irQ').addEventListener('input', pintarIr);
+$('#irApp').addEventListener('click', e => { const b = e.target.closest('[data-app]'); if(!b) return; escribirOpt('ra_appnav', b.dataset.app); pintarIr(); });
 
 /* ---------- ficha: de Ruta Austral hacia Maps, Waze o quien sea ---------- */
 function ver(id){
