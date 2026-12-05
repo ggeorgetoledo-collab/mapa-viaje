@@ -51,6 +51,7 @@ a{ color:var(--primary-dark); }
 .brand{ display:flex; align-items:center; gap:9px; font-weight:800; font-size:1.08rem; }
 .brand-ico{ width:32px; height:32px; border-radius:6px; background:var(--senal); box-shadow:inset 0 0 0 2px var(--senal), inset 0 0 0 3.5px #fff; display:flex; align-items:center; justify-content:center; flex:none; }
 .brand-ico svg{ width:20px; height:20px; }
+.brand-img{ width:40px; height:40px; flex:none; margin:-4px 0; }
 .gps-chip{ border:1px solid var(--border); background:var(--card); color:var(--dim); border-radius:999px; padding:5px 11px; font-size:.82rem; font-weight:700; cursor:pointer; white-space:nowrap; }
 .gps-chip.ok{ color:var(--ok); background:var(--ok-bg); border-color:transparent; } .gps-chip.busy{ color:var(--warn); background:var(--warn-bg); border-color:transparent; } .gps-chip.bad{ color:var(--bad); background:var(--bad-bg); border-color:transparent; }
 main{ max-width:720px; margin:0 auto; padding:16px 16px 40px; }
@@ -231,7 +232,7 @@ textarea{ min-height:100px; resize:vertical; }
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <div class="brand"><span class="brand-ico"><svg viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.2" stroke-linejoin="round" stroke-linecap="round"><path d="M2 19l7-11 4 6 3-4 6 9z"/><path d="M12 19l2-4"/></svg></span><span>Ruta Austral</span></div>
+    <div class="brand"><img class="brand-img" src="icon-192.png" width="40" height="40" alt=""><span>Ruta Austral</span></div>
     <button class="gps-chip hidden" id="syncChip" type="button" data-go="grupo">☁</button>
   </div>
 </header>
@@ -293,7 +294,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 23 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 24 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
