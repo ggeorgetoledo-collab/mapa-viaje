@@ -400,6 +400,14 @@ input, select, textarea{ border:1.5px solid var(--border); border-radius:8px; }
 #barra .pill.p2{ background:transparent; color:#fff; border:2px solid rgba(255,255,255,.85); }
 #barra .pill:active, #barra .home:active{ transform:none; filter:brightness(.92); }
 @media (min-width:760px){ #v-inicio main{ max-width:640px; } }
+
+/* Asa para arrastrar */
+.asa{ width:44px; height:44px; flex:none; border:none; background:transparent; color:var(--dim); border-radius:8px; display:flex; align-items:center; justify-content:center; cursor:grab; touch-action:none; -webkit-user-select:none; user-select:none; }
+.asa svg{ width:22px; height:22px; fill:currentColor; }
+.asa:active{ cursor:grabbing; background:var(--bg); }
+#lista.arrastrando .st-leg{ display:none; }
+#lista.arrastrando .st{ transition:transform .15s ease; -webkit-user-select:none; user-select:none; }
+#lista.arrastrando .st.arr{ transition:none; position:relative; z-index:5; background-color:var(--card); border-radius:10px; box-shadow:0 8px 22px rgba(0,0,0,.2); }
 </style>
 </head>
 <body>
@@ -788,17 +796,58 @@ function pintarLista(){
     }
     return '<div class="st' + (idx[p.id] ? ' en-ruta' : '') + (idx[p.id] === r.length ? ' ult' : '') + (idx[p.id] === 1 ? ' pri' : '') + '"><div class="st-n ' + (p.visitado ? 'vis' : (idx[p.id] ? '' : 'off')) + '">' + esc(num) + '</div>' +
       '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + (p.visitado ? ' <span class="chip ok">visitada</span>' : '') + '</div><div class="st-s">' + esc(sub || TIPOS[p.tipo]) + '</div></div>' +
-      '<div class="mv"><button type="button" data-up="' + i + '" ' + (i === 0 ? 'disabled' : '') + ' aria-label="Subir"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button type="button" data-down="' + i + '" ' + (i === D.paradas.length - 1 ? 'disabled' : '') + ' aria-label="Bajar"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div></div>' + leg;
+      '<button type="button" class="asa" data-drag="' + i + '" aria-label="Mover ' + esc(p.nombre || 'parada') + ': arrastra, o usa las flechas del teclado"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button></div>' + leg;
   }).join('');
   $('#lista').innerHTML = n ? filas : '<div class="empty">' + (D.paradas.length ? 'Nada coincide con la búsqueda.' : 'Aún no hay paradas. Toca “+ Nueva parada”.') + '</div>';
   const t = totales();
-  $('#rutaInfo').textContent = t.n ? 'Ruta: ' + fmtKm(t.m) + (t.s ? ' · ' + fmtH(t.s) + ' de manejo' : '') + (t.faltan ? ' · ' + t.faltan + ' tramo(s) aún en línea recta' : '') + '. Los números son el orden de la ruta; las flechas cambian el orden.' : '';
+  $('#rutaInfo').textContent = t.n ? 'Ruta: ' + fmtKm(t.m) + (t.s ? ' · ' + fmtH(t.s) + ' de manejo' : '') + (t.faltan ? ' · ' + t.faltan + ' tramo(s) aún en línea recta' : '') + '. Los números son el orden de la ruta. Para cambiarlo, arrastra la parada desde los seis puntos de la derecha.' : '';
 }
 $('#lista').addEventListener('click', e => {
   const v = e.target.closest('[data-ver]'); if(v){ ver(v.dataset.ver); return; }
   const u = e.target.closest('[data-up]'), d = e.target.closest('[data-down]');
   if(u || d){ const i = +(u ? u.dataset.up : d.dataset.down), j = u ? i - 1 : i + 1; normalizarPos(); const a = D.paradas; [a[i].pos, a[j].pos] = [a[j].pos, a[i].pos]; tocar(a[i]); tocar(a[j]); ordenar(); guardar(); pintarLista(); calcularRuta(); }
 });
+
+/* ---------- arrastrar paradas desde el asa ---------- */
+(function(){
+  const lista = $('#lista'); let A = null;
+  function mover(i, j){ normalizarPos(); const a = D.paradas; const [x] = a.splice(i, 1); a.splice(j, 0, x); a.forEach((q, k) => { if(q.pos !== k){ q.pos = k; tocar(q); } }); ordenar(); guardar(); pintarLista(); calcularRuta(); }
+  function pintar(){
+    const a = A, f = a.filas[a.k], dy = a.base + a.y - a.y0 + scrollY - a.s0;
+    f.el.style.transform = 'translateY(' + dy + 'px)';
+    const c = f.top + f.h / 2 + dy; let d = a.k;
+    a.filas.forEach((g, n) => { const mid = g.top + g.h / 2; if(n < a.k && c < mid) d = Math.min(d, n); if(n > a.k && c > mid) d = Math.max(d, n); });
+    a.dest = d;
+    a.filas.forEach((g, n) => { if(n === a.k) return; const sh = (n >= d && n < a.k) ? f.h : (n <= d && n > a.k) ? -f.h : 0; g.el.style.transform = sh ? 'translateY(' + sh + 'px)' : ''; });
+  }
+  function fin(ok){
+    if(!A) return; const a = A; A = null; cancelAnimationFrame(a.raf);
+    if(ok && a.dest !== a.k){ lista.classList.remove('arrastrando'); mover(a.filas[a.k].i, a.filas[a.dest].i); }
+    else { lista.classList.remove('arrastrando'); pintarLista(); }
+  }
+  lista.addEventListener('pointerdown', e => {
+    const h = e.target.closest('[data-drag]'); if(!h || A || e.button > 0) return;
+    e.preventDefault();
+    const fila = h.closest('.st'), antes = fila.getBoundingClientRect().top;
+    lista.classList.add('arrastrando');
+    const filas = [...lista.querySelectorAll('.st')].filter(el => el.querySelector('[data-drag]')).map(el => { const r = el.getBoundingClientRect(); return { el, i:+el.querySelector('[data-drag]').dataset.drag, top:r.top + scrollY, h:r.height }; });
+    const k = filas.findIndex(f => f.el === fila); if(k < 0){ lista.classList.remove('arrastrando'); return; }
+    A = { filas, k, dest:k, base:antes - fila.getBoundingClientRect().top, y0:e.clientY, y:e.clientY, s0:scrollY, id:e.pointerId, raf:0 };
+    fila.classList.add('arr');
+    try{ h.setPointerCapture(e.pointerId); }catch(_){}
+    const bucle = () => { if(!A) return; const m = A.y < 90 ? -9 : A.y > innerHeight - 130 ? 9 : 0; if(m) scrollBy(0, m); pintar(); A.raf = requestAnimationFrame(bucle); };
+    A.raf = requestAnimationFrame(bucle);
+  });
+  lista.addEventListener('pointermove', e => { if(A && e.pointerId === A.id) A.y = e.clientY; });
+  lista.addEventListener('pointerup', e => { if(A && e.pointerId === A.id) fin(true); });
+  lista.addEventListener('pointercancel', () => fin(false));
+  lista.addEventListener('keydown', e => {
+    const h = e.target.closest('[data-drag]'); if(!h || (e.key !== 'ArrowUp' && e.key !== 'ArrowDown')) return;
+    e.preventDefault(); const i = +h.dataset.drag, j = e.key === 'ArrowUp' ? i - 1 : i + 1;
+    if(j < 0 || j >= D.paradas.length) return;
+    mover(i, j); const nh = lista.querySelector('[data-drag="' + j + '"]'); if(nh) nh.focus();
+  });
+})();
 
 /* ---------- ficha y edición ---------- */
 const gmaps = p => 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '&travelmode=driving';
