@@ -1,7 +1,7 @@
 {
   "name": "Ruta Austral",
   "short_name": "Ruta Austral",
-  "description": "Viaje por la Carretera Austral: mapa con GPS, paradas editables, notas y links, sin señal",
+  "description": "Catálogo del viaje por la Carretera Austral: lugares agrupados por parada, compartidos desde y hacia Google Maps",
   "start_url": "./index.html",
   "scope": "./",
   "display": "standalone",

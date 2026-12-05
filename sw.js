@@ -1,7 +1,6 @@
-const APP = 'ruta-austral-app-v19';
+const APP = 'ruta-austral-app-v20';
 const TILES = 'ruta-austral-mapa-v1';
-const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png',
-  'https://unpkg.com/leaflet@1.9.4/dist/leaflet.css', 'https://unpkg.com/leaflet@1.9.4/dist/leaflet.js'];
+const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(APP).then(c => Promise.all(ASSETS.map(u => c.add(u).catch(() => {})))));
