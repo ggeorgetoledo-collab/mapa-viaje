@@ -5,13 +5,13 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="robots" content="noindex, nofollow">
 <meta name="referrer" content="no-referrer">
-<meta name="theme-color" content="#2E7553">
+<meta name="theme-color" content="#E8EDEB">
 <title>Ruta Austral</title>
 <link rel="manifest" href="./manifest.json">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-192.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Chakra+Petch:wght@400;500;600;700&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Overpass:wght@400;600;700;800&display=swap">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
 <script>
   (function(){
@@ -20,9 +20,9 @@
   })();
 </script>
 <style>
-/* Estética "Tablero" de Gestión Sindical / FisicApp: Chakra Petch, grilla, tinta y sombras duras, verde bosque */
+/* Estética "Ruta 7": señalética vial chilena. Overpass (derivada de la letra de carretera), verde señal, turquesa Baker, niebla */
 :root{
-  --primary:#2E7553; --primary-dark:#1F573D; --primary-light:#E6F2EC; --primary-line:#BFDCCD;
+  --primary:#00694A; --primary-dark:#1F573D; --primary-light:#E6F2EC; --primary-line:#BFDCCD;
   --bg:#F4F5F7; --card:#FFFFFF; --text:#1B2130; --dim:#586174; --border:#E2E5EA; --input:#FFFFFF;
   --ok:#1C6B44; --ok-bg:#E5F4EC; --warn:#7A4F00; --warn-bg:#FBF0D9; --bad:#A3241C; --bad-bg:#FBE9E7; --neutral-bg:#ECEEF1; --info:#1D5A88; --info-bg:#E4EFF8;
   --radius:14px; --ink:#16201b; --shd:4px 4px 0 var(--ink); --mono:ui-monospace,"SF Mono",Menlo,Consolas,monospace; --grid:#d3e6da;
@@ -35,15 +35,15 @@
 }
 *{ box-sizing:border-box; min-width:0; }
 html{ -webkit-text-size-adjust:100%; }
-body{ margin:0; color:var(--text); font-family:"Chakra Petch", system-ui, -apple-system, "Segoe UI", sans-serif; font-size:16px; line-height:1.45;
+body{ margin:0; color:var(--text); font-family:"Overpass", system-ui, -apple-system, "Segoe UI", sans-serif; font-size:16px; line-height:1.45;
   background-color:var(--bg); background-image:linear-gradient(var(--grid) 1px, transparent 1px), linear-gradient(90deg, var(--grid) 1px, transparent 1px); background-size:24px 24px; background-attachment:fixed;
   padding-bottom:calc(84px + env(safe-area-inset-bottom)); overflow-x:clip; }
 button, input, select, textarea{ font-family:inherit; }
-h1,h2{ font-family:"Chakra Petch", sans-serif; }
+h1,h2{ font-family:"Overpass", sans-serif; }
 .topbar{ position:sticky; top:0; z-index:20; background:var(--card); border-bottom:3px solid var(--ink); padding-top:env(safe-area-inset-top); }
 .topbar-in{ max-width:980px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; gap:10px; padding:10px 16px; }
 .brand{ font-weight:700; font-size:1.1rem; color:var(--primary-dark); display:flex; align-items:center; gap:8px; min-width:0; }
-.brand-ico{ width:32px; height:32px; border-radius:9px; background:#2E7553; border:2px solid var(--ink); display:inline-flex; align-items:center; justify-content:center; flex:none; }
+.brand-ico{ width:32px; height:32px; border-radius:9px; background:#00694A; border:2px solid var(--ink); display:inline-flex; align-items:center; justify-content:center; flex:none; }
 .brand-ico svg{ width:20px; height:20px; }
 .gps-chip{ border:1.5px solid var(--ink); background:var(--bg); color:var(--dim); border-radius:999px; padding:5px 11px; font-size:0.8rem; font-weight:700; white-space:nowrap; flex:none; cursor:pointer; }
 .chips{ display:flex; gap:6px; flex:none; }
@@ -94,7 +94,7 @@ textarea{ min-height:110px; resize:vertical; }
 .note.ok{ background:var(--ok-bg); color:var(--ok); border-color:transparent; }
 
 /* Banner superior (como la "caja" del sindicato) */
-.caja{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:#2E7553; color:#fff; border:2.5px solid var(--ink); box-shadow:var(--shd); border-radius:var(--radius); padding:16px 18px; margin-bottom:16px; }
+.caja{ display:flex; justify-content:space-between; align-items:center; gap:12px; flex-wrap:wrap; background:#00694A; color:#fff; border:2.5px solid var(--ink); box-shadow:var(--shd); border-radius:var(--radius); padding:16px 18px; margin-bottom:16px; }
 .caja-l{ font-weight:700; font-size:0.9rem; opacity:0.92; }
 .caja-n{ font-weight:700; font-size:clamp(1.6rem, 6vw, 2.2rem); line-height:1.1; font-variant-numeric:tabular-nums; }
 .caja-s{ font-size:0.86rem; opacity:0.92; }
@@ -113,7 +113,7 @@ textarea{ min-height:110px; resize:vertical; }
 .hub-mod:active{ transform:translate(2px,2px); box-shadow:none; }
 .hub-ico{ width:60px; height:60px; flex:none; border:2.5px solid var(--ink); border-radius:14px; display:flex; align-items:center; justify-content:center; }
 .hub-ico svg{ width:32px; height:32px; stroke:#fff; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
-.hub-ico.g{ background:#2E7553; } .hub-ico.b{ background:#2a68d1; } .hub-ico.y{ background:#ffcf33; } .hub-ico.y svg{ stroke:#16201b; } .hub-ico.v{ background:#7b4bc4; } .hub-ico.o{ background:#e8743b; }
+.hub-ico.g{ background:#00694A; } .hub-ico.b{ background:#2a68d1; } .hub-ico.y{ background:#ffcf33; } .hub-ico.y svg{ stroke:#16201b; } .hub-ico.v{ background:#7b4bc4; } .hub-ico.o{ background:#e8743b; }
 .hub-tx{ display:flex; flex-direction:column; }
 .hub-no{ font-family:var(--mono); font-size:.68rem; letter-spacing:.12em; color:var(--dim); }
 .hub-t{ font-size:1.35rem; font-weight:700; line-height:1.15; }
@@ -124,7 +124,7 @@ textarea{ min-height:110px; resize:vertical; }
 /* Lista de paradas */
 .st{ display:flex; align-items:center; gap:10px; padding:10px 0; border-bottom:1.5px solid var(--border); }
 .st:last-child{ border-bottom:none; }
-.st-n{ width:40px; height:40px; flex:none; border-radius:50%; border:2.5px solid var(--ink); background:#2E7553; color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; font-size:0.95rem; }
+.st-n{ width:40px; height:40px; flex:none; border-radius:50%; border:2.5px solid var(--ink); background:#00694A; color:#fff; font-weight:700; display:flex; align-items:center; justify-content:center; font-size:0.95rem; }
 .st-n.off{ background:var(--card); color:var(--text); font-size:1.05rem; }
 .st-n.vis{ background:#ffcf33; color:#16201b; }
 .st-main{ flex:1; cursor:pointer; }
@@ -148,13 +148,13 @@ textarea{ min-height:110px; resize:vertical; }
 .map-tools button{ width:48px; height:48px; border-radius:50%; border:2.5px solid var(--ink); background:var(--card); box-shadow:2px 2px 0 var(--ink); cursor:pointer; display:flex; align-items:center; justify-content:center; color:var(--text); }
 .map-tools button.on{ background:#7cc0f5; color:#16201b; }
 .map-tools svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round; }
-.leaflet-container{ font-family:"Chakra Petch", sans-serif; }
+.leaflet-container{ font-family:"Overpass", sans-serif; }
 .leaflet-popup-content-wrapper{ border:2.5px solid var(--ink); border-radius:14px; box-shadow:3px 3px 0 var(--ink); background:var(--card); color:var(--text); }
 .leaflet-popup-tip{ background:var(--card); }
 .leaflet-popup-content{ margin:12px 14px; font-size:0.92rem; }
 .pop-t{ font-weight:700; font-size:1rem; }
 .pop-b{ display:flex; gap:6px; flex-wrap:wrap; margin-top:8px; }
-.pin{ min-width:34px; width:max-content; padding:0 6px; height:34px; border-radius:999px; transform:translateX(calc(17px - 50%)); border:2.5px solid #16201b; background:#2E7553; color:#fff; font-weight:700; font-family:"Chakra Petch",sans-serif; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:2px 2px 0 #16201b; }
+.pin{ min-width:34px; width:max-content; padding:0 6px; height:34px; border-radius:999px; transform:translateX(calc(17px - 50%)); border:2.5px solid #16201b; background:#00694A; color:#fff; font-weight:700; font-family:"Overpass",sans-serif; display:flex; align-items:center; justify-content:center; font-size:14px; box-shadow:2px 2px 0 #16201b; }
 .pin.off{ background:#fff; color:#16201b; width:30px; height:30px; font-size:15px; }
 .pin.vis{ background:#ffcf33; color:#16201b; }
 .pin.next{ outline:3px solid #2a68d1; outline-offset:2px; }
@@ -170,7 +170,7 @@ body.navegando .g-attr{ bottom:calc(110px + env(safe-area-inset-bottom)); }
 body.navegando .topbar, body.navegando #barra, body.navegando .map-card, body.navegando .map-tools{ display:none !important; }
 body.navegando .map-wrap{ top:0; bottom:0; }
 #navUI{ position:absolute; inset:0; z-index:650; pointer-events:none; }
-.nv-top{ position:absolute; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); display:flex; gap:12px; align-items:center; background:#2E7553; color:#fff; border:3px solid #16201b; border-radius:18px; box-shadow:4px 4px 0 #16201b; padding:12px 14px; pointer-events:auto; }
+.nv-top{ position:absolute; left:10px; right:10px; top:calc(10px + env(safe-area-inset-top)); display:flex; gap:12px; align-items:center; background:#00694A; color:#fff; border:3px solid #16201b; border-radius:18px; box-shadow:4px 4px 0 #16201b; padding:12px 14px; pointer-events:auto; }
 .nv-ico{ width:64px; height:64px; flex:none; display:flex; align-items:center; justify-content:center; }
 .nv-ico svg{ width:60px; height:60px; stroke:#fff; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
 .nv-d{ font-size:clamp(1.8rem, 9vw, 2.6rem); font-weight:700; line-height:1; font-variant-numeric:tabular-nums; }
@@ -225,7 +225,7 @@ body.navegando .map-wrap{ top:0; bottom:0; }
 .toast.bad{ background:#8E1F18; } .toast.ok{ background:#1F573D; }
 
 /* Barra inferior */
-#barra{ position:fixed; left:0; right:0; bottom:0; z-index:900; background:#2E7553; border-top:3px solid #16201b; padding:10px 16px calc(10px + env(safe-area-inset-bottom)); }
+#barra{ position:fixed; left:0; right:0; bottom:0; z-index:900; background:#00694A; border-top:3px solid #16201b; padding:10px 16px calc(10px + env(safe-area-inset-bottom)); }
 #barra .in{ max-width:980px; margin:0 auto; display:flex; gap:10px; align-items:center; }
 #barra .home{ width:52px; height:52px; flex:none; border-radius:50%; background:#16201b; border:3px solid #fff; display:flex; align-items:center; justify-content:center; cursor:pointer; }
 #barra .home svg{ width:24px; height:24px; stroke:#fff; fill:none; stroke-width:2.4; stroke-linejoin:round; }
@@ -291,6 +291,115 @@ body.navegando.vmapa #toasts{ bottom:calc(120px + env(safe-area-inset-bottom)); 
 .lugar-temp{ width:30px; height:30px; border-radius:50% 50% 50% 0; transform:rotate(-45deg); background:#d93025; border:2.5px solid #16201b; box-shadow:2px 2px 0 #16201b; }
 .hidden{ display:none !important; }
 @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
+
+/* ================= Estética Ruta 7 (capa sobre la base) ================= */
+:root{
+  --primary:#00694A; --primary-dark:#00553C; --primary-light:#E2F0EA; --primary-line:#A9D3C2;
+  --senal:#00694A; --baker:#1FA9A6; --baker-claro:#CFEDEC; --barcaza:#F2B705;
+  --bg:#E8EDEB; --card:#FFFFFF; --text:#1C2421; --dim:#56625D; --border:#D3DBD8;
+  --ink:#C9D2CE; --shd:0 1px 2px rgba(28,36,33,.08); --grid:transparent; --radius:10px;
+}
+:root[data-theme="dark"]{
+  --primary:#3DBB8A; --primary-dark:#7FD6B2; --senal:#0A6B4C; --baker:#3CC4C0; --baker-claro:rgba(60,196,192,.18);
+  --bg:#131917; --card:#1B2320; --text:#E6ECE9; --dim:#9AA8A2; --border:#2A3531; --ink:#33403B; --shd:none;
+}
+body{ background-image:none; font-size:16.5px; letter-spacing:.005em; }
+h2{ font-weight:800; letter-spacing:-.005em; }
+h3, .mono-l{ font-family:inherit; text-transform:none; letter-spacing:0; font-size:.92rem; font-weight:700; color:var(--text); }
+.st-leg{ font-family:inherit; letter-spacing:0; }
+
+/* Superficies tranquilas: el letrero es lo único que grita */
+.topbar{ border-bottom:1px solid var(--border); background:var(--bg); }
+.brand-ico{ border:none; border-radius:6px; background:var(--senal); box-shadow:inset 0 0 0 2px var(--senal), inset 0 0 0 3.5px #fff; }
+.gps-chip{ border:1px solid var(--border); background:var(--card); }
+.card, .tile, .hub-mod, .modal, .map-card, .map-tools button, .btn-capas, .bq, .bq-sug, .cat, .nv-bot, .leaflet-popup-content-wrapper{ border-width:1px; border-color:var(--border); box-shadow:var(--shd); }
+.card{ border-radius:12px; }
+.btn{ border:1.5px solid var(--border); box-shadow:none; border-radius:8px; font-weight:700; }
+.btn.primary{ border-color:var(--primary); }
+.btn:active, .hub-mod:active{ transform:none; filter:brightness(.95); }
+input, select, textarea{ border:1.5px solid var(--border); border-radius:8px; }
+.seg{ border:1px solid var(--border); border-radius:8px; }
+.seg button{ border-radius:6px; }
+.seg button.active{ background:var(--senal); color:#fff; }
+.chip{ border:none; background:var(--bg); color:var(--dim); font-weight:600; }
+.chip.ok{ background:var(--baker-claro); color:var(--primary-dark); }
+.x{ border:1px solid var(--border); border-radius:8px; }
+.toast{ border:none; box-shadow:0 4px 14px rgba(0,0,0,.18); border-radius:10px; }
+*:focus-visible{ outline:3px solid var(--baker); outline-offset:2px; }
+
+/* Letrero de destino (también lo usa el grupo) */
+.caja{ background:none; border:none; box-shadow:none; padding:0; color:var(--text); display:block; }
+#v-grupo .caja{ background:var(--senal); color:#fff; border-radius:12px; padding:18px 20px; box-shadow:inset 0 0 0 5px var(--senal), inset 0 0 0 7.5px #fff; display:flex; }
+#v-grupo .caja .btn{ background:#fff; color:var(--senal); border-color:#fff; }
+.senal{ background:var(--senal); color:#fff; border-radius:12px; padding:18px 20px 16px; box-shadow:inset 0 0 0 6px var(--senal), inset 0 0 0 9px #fff, 0 2px 0 rgba(0,0,0,.12); }
+.senal-fila{ display:flex; align-items:center; gap:12px; }
+.senal-flecha{ width:clamp(34px,10vw,46px); height:clamp(34px,10vw,46px); flex:none; stroke:#fff; fill:none; stroke-width:3.2; stroke-linecap:round; stroke-linejoin:round; }
+.senal-n{ flex:1; font-weight:800; font-size:clamp(1.9rem,9vw,2.8rem); line-height:1; letter-spacing:-.01em; overflow-wrap:anywhere; padding-top:.12em; }
+.senal-km{ flex:none; font-weight:800; font-size:clamp(1.4rem,6.5vw,2rem); line-height:1; font-variant-numeric:tabular-nums; padding-top:.12em; }
+.senal-s{ margin-top:10px; font-size:.92rem; opacity:.9; padding-left:calc(clamp(34px,10vw,46px) + 12px); }
+.senal-acc{ margin-top:12px; }
+.caja .senal-acc .btn{ flex:1; min-height:48px; background:var(--card); color:var(--text); border-color:var(--border); }
+.caja .senal-acc .btn.primary{ background:var(--primary); color:#fff; border-color:var(--primary); }
+:root[data-theme="dark"] .caja .senal-acc .btn.primary{ color:#10141a; }
+
+/* Tira de ruta */
+.tiles{ display:block; margin:0 0 20px; }
+.tira{ display:block; width:100%; text-align:left; font:inherit; color:var(--text); background:var(--card); border:1px solid var(--border); border-radius:12px; padding:22px 20px 14px; cursor:pointer; box-shadow:var(--shd); }
+.tira-linea{ position:relative; height:6px; border-radius:3px; background:var(--border); margin:0 7px; }
+.tira-linea i{ position:absolute; left:0; top:0; bottom:0; border-radius:3px; background:var(--baker); }
+.tira-p{ position:absolute; top:50%; width:12px; height:12px; margin:-6px 0 0 -6px; border-radius:50%; background:var(--card); border:2.5px solid var(--dim); }
+.tira-p.vis{ background:var(--baker); border-color:var(--baker); }
+.tira-p.sig{ width:20px; height:20px; margin:-10px 0 0 -10px; background:var(--senal); border:3px solid #fff; box-shadow:0 0 0 2px var(--senal); }
+.tira-ext{ display:flex; justify-content:space-between; gap:10px; margin-top:12px; font-size:.82rem; color:var(--dim); font-weight:600; }
+.tira-dat{ display:flex; flex-wrap:wrap; gap:4px 18px; margin-top:12px; padding-top:12px; border-top:1px solid var(--border); font-size:.92rem; color:var(--dim); }
+.tira-dat b{ color:var(--text); font-weight:800; font-variant-numeric:tabular-nums; }
+
+/* Módulos como lista sobria */
+.hub{ display:flex; flex-direction:column; gap:0; background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; box-shadow:var(--shd); }
+.hub-mod{ border:none; border-radius:0; box-shadow:none; border-bottom:1px solid var(--border); padding:14px 16px; gap:14px; position:relative; }
+.hub-mod:last-child{ border-bottom:none; }
+.hub-mod::after{ content:''; width:9px; height:9px; flex:none; margin-left:auto; border-right:2.5px solid var(--dim); border-top:2.5px solid var(--dim); transform:rotate(45deg); }
+.hub-ico, .hub-ico.g, .hub-ico.b, .hub-ico.o, .hub-ico.y, .hub-ico.v{ width:44px; height:44px; border:none; border-radius:10px; background:var(--primary-light); }
+.hub-ico svg, .hub-ico.y svg{ width:24px; height:24px; stroke:var(--primary-dark); }
+.hub-t{ font-size:1.08rem; font-weight:800; }
+.hub-s{ font-size:.84rem; }
+.hub-ks{ margin-top:6px; gap:5px; }
+.hub-ks .chip{ background:var(--bg); color:var(--dim); }
+
+/* Paradas como mapa en tira: línea turquesa continua con hitos de km */
+#lista .st{ border-bottom:none; padding:8px 0; }
+#lista .st.en-ruta, #lista .st-leg{ background:linear-gradient(var(--baker),var(--baker)) 18px 0 / 4px 100% no-repeat; }
+#lista .st.pri{ background-position:18px 50%; background-size:4px 50%; }
+#lista .st.ult{ background-size:4px 50%; }
+#lista .st.pri.ult{ background:none; }
+.st-n{ width:40px; height:40px; border:3px solid var(--card); box-shadow:0 0 0 2px var(--senal); background:var(--senal); font-weight:800; position:relative; }
+.st-n.vis{ background:var(--baker); color:#fff; box-shadow:0 0 0 2px var(--baker); }
+.st-n.off{ background:var(--card); color:var(--dim); box-shadow:0 0 0 1.5px var(--border); border-radius:10px; }
+.st-t{ font-weight:800; font-size:1.05rem; }
+.st-leg{ padding:4px 0 4px 50px; font-size:.8rem; color:var(--dim); }
+.hito{ display:inline-block; background:var(--card); border:1px solid var(--border); border-radius:4px; padding:2px 8px; font-weight:700; font-variant-numeric:tabular-nums; }
+.mv{ flex-direction:row; gap:2px; }
+.mv button{ width:34px; height:34px; border:none; background:transparent; color:var(--dim); border-radius:8px; display:flex; align-items:center; justify-content:center; }
+.mv button:not(:disabled):active{ background:var(--bg); }
+.mv svg{ width:20px; height:20px; stroke:currentColor; fill:none; stroke-width:2.4; stroke-linecap:round; stroke-linejoin:round; }
+
+/* Mapa: pines como hitos verdes, avance turquesa */
+.pin{ border:2.5px solid #fff; box-shadow:0 0 0 1.5px #00553C, 0 2px 4px rgba(0,0,0,.25); font-family:"Overpass",sans-serif; font-weight:800; }
+.pin.vis{ background:#1FA9A6; color:#fff; }
+.pin.next{ outline:3px solid #F2B705; }
+.nv-top{ border:none; border-radius:14px; box-shadow:inset 0 0 0 5px #00694A, inset 0 0 0 7.5px #fff, 0 4px 14px rgba(0,0,0,.25); }
+.nv-bot{ border:1px solid var(--border); box-shadow:0 4px 14px rgba(0,0,0,.2); }
+.nv-aviso{ background:#F2B705; border:none; }
+.nv-b{ border:1.5px solid var(--border); }
+
+/* Barra inferior: verde señal, sin tres colores */
+#barra{ background:var(--senal); border-top:none; box-shadow:0 -1px 0 rgba(0,0,0,.15); }
+#barra .home{ background:transparent; border:2px solid rgba(255,255,255,.85); width:48px; height:48px; }
+#barra .pill{ font-family:inherit; text-transform:none; letter-spacing:0; font-size:.98rem; font-weight:800; border-radius:8px; box-shadow:none; height:48px; }
+#barra .pill.p1{ background:#fff; color:#00553C; border:none; }
+#barra .pill.p2{ background:transparent; color:#fff; border:2px solid rgba(255,255,255,.85); }
+#barra .pill:active, #barra .home:active{ transform:none; filter:brightness(.92); }
+@media (min-width:760px){ #v-inicio main{ max-width:640px; } }
 </style>
 </head>
 <body>
@@ -305,27 +414,26 @@ body.navegando.vmapa #toasts{ bottom:calc(120px + env(safe-area-inset-bottom)); 
   <main>
     <div class="caja" id="caja"></div>
     <div class="tiles" id="tiles"></div>
-    <div class="mono-l">Módulos</div>
-    <div class="hub">
+        <div class="hub">
       <button class="hub-mod" data-go="mapa" type="button">
         <span class="hub-ico g"><svg viewBox="0 0 24 24"><path d="M9 4L3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg></span>
-        <span class="hub-tx"><span class="hub-no">01</span><span class="hub-t">Mapa en vivo</span><span class="hub-s">Tu posición por GPS sobre la ruta</span><span class="hub-ks" id="k-mapa"></span></span>
+        <span class="hub-tx"><span class="hub-t">Mapa en vivo</span><span class="hub-s">Tu posición por GPS sobre la ruta</span><span class="hub-ks" id="k-mapa"></span></span>
       </button>
       <button class="hub-mod" data-go="paradas" type="button">
         <span class="hub-ico b"><svg viewBox="0 0 24 24"><path d="M12 21s-7-6.2-7-11.5A7 7 0 0 1 19 9.5C19 14.8 12 21 12 21z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
-        <span class="hub-tx"><span class="hub-no">02</span><span class="hub-t">Paradas</span><span class="hub-s">Agregar, editar, ordenar, notas y links</span><span class="hub-ks" id="k-paradas"></span></span>
+        <span class="hub-tx"><span class="hub-t">Paradas</span><span class="hub-s">Agregar, editar, ordenar, notas y links</span><span class="hub-ks" id="k-paradas"></span></span>
       </button>
       <button class="hub-mod" data-go="grupo" type="button">
         <span class="hub-ico o"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M15.5 14.3A5 5 0 0 1 21 19"/></svg></span>
-        <span class="hub-tx"><span class="hub-no">03</span><span class="hub-t">Grupo de viaje</span><span class="hub-s">Sincronizado en Google Drive con quien viaja contigo</span><span class="hub-ks" id="k-grupo"></span></span>
+        <span class="hub-tx"><span class="hub-t">Grupo de viaje</span><span class="hub-s">Sincronizado en Google Drive con quien viaja contigo</span><span class="hub-ks" id="k-grupo"></span></span>
       </button>
       <button class="hub-mod" data-go="respaldo" type="button">
         <span class="hub-ico y"><svg viewBox="0 0 24 24"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M4 17v3h16v-3"/></svg></span>
-        <span class="hub-tx"><span class="hub-no">04</span><span class="hub-t">Respaldo y ajustes</span><span class="hub-s">Exportar, importar, compartir con tu pareja, My Maps</span></span>
+        <span class="hub-tx"><span class="hub-t">Respaldo y ajustes</span><span class="hub-s">Exportar, importar, compartir con tu pareja, My Maps</span></span>
       </button>
       <button class="hub-mod" data-go="sinsenal" type="button">
         <span class="hub-ico v"><svg viewBox="0 0 24 24"><path d="M2 8.5a15 15 0 0 1 20 0M5 12a10 10 0 0 1 14 0M8.5 15.5a5 5 0 0 1 7 0"/><path d="M3 3l18 18"/></svg></span>
-        <span class="hub-tx"><span class="hub-no">05</span><span class="hub-t">Sin señal</span><span class="hub-s">Cómo dejar el mapa listo antes de salir</span></span>
+        <span class="hub-tx"><span class="hub-t">Sin señal</span><span class="hub-s">Cómo dejar el mapa listo antes de salir</span></span>
       </button>
     </div>
   </main>
@@ -437,7 +545,7 @@ body.navegando.vmapa #toasts{ bottom:calc(120px + env(safe-area-inset-bottom)); 
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 17 · 1-dic-2026</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 18 · 5-dic-2026</p>
       <h3>Uso de servicios</h3>
       <div id="usoBox"></div>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
@@ -467,8 +575,8 @@ body.navegando.vmapa #toasts{ bottom:calc(120px + env(safe-area-inset-bottom)); 
 <nav id="barra">
   <div class="in">
     <button class="home" type="button" data-go="inicio" aria-label="Inicio"><svg viewBox="0 0 24 24"><path d="M3 11l9-7 9 7v9h-6v-6H9v6H3z"/></svg></button>
-    <button class="pill p1" type="button" id="pillMapa">Mapa · GPS</button>
-    <button class="pill p2" type="button" id="pillNueva">+ Parada</button>
+    <button class="pill p1" type="button" id="pillMapa">Mapa y GPS</button>
+    <button class="pill p2" type="button" id="pillNueva">Nueva parada</button>
   </div>
 </nav>
 <div id="toasts"></div>
@@ -621,7 +729,7 @@ function pintarUso(){
     const pc = tope ? Math.min(100, Math.round(d * 100 / tope)) : 0;
     return '<div class="uso-f"><div class="uso-t"><b>' + esc(t) + '</b><span class="dim tiny">' + esc(s) + '</span></div>' +
       '<div class="uso-n"><span>Hoy <b>' + fmt(d) + '</b>' + (tope ? ' de ' + fmt(tope) : '') + '</span><span>Este mes <b>' + fmt(m) + '</b>' + (gratis ? ' de ~' + fmt(gratis) + ' gratis' : '') + '</span></div>' +
-      (tope ? '<div class="uso-b"><i style="width:' + pc + '%;background:' + (pc >= 90 ? '#c0392b' : pc >= 60 ? '#e8a33b' : '#2E7553') + '"></i></div>' : '') + '</div>';
+      (tope ? '<div class="uso-b"><i style="width:' + pc + '%;background:' + (pc >= 90 ? '#c0392b' : pc >= 60 ? '#e8a33b' : '#00694A') + '"></i></div>' : '') + '</div>';
   }).join('') + '<p class="dim tiny" style="margin:8px 0 0">Cuenta lo que usa este teléfono desde el ' + esc(new Date(u.desde + 'T12:00:00').toLocaleDateString('es-CL')) + '. Si otra persona del grupo usa la app con tu clave, lo de su teléfono no aparece aquí. "Hoy" vuelve a cero cada día y "Este mes" el día 1. Los topes diarios los aplica Google: al llegar al tope ese servicio se detiene hasta el día siguiente, sin cobro.</p>';
 }
 
@@ -632,16 +740,25 @@ function pintarInicio(){
   const vis = r.filter(p => p.visitado).length;
   let dist = '';
   if(sig && miPos) dist = fmtKm(hav(miPos, [sig.lat, sig.lng])) + ' en línea recta desde ti';
-  $('#caja').innerHTML = '<div><div class="caja-l">' + (sig ? 'Próxima parada' : 'Viaje completo') + '</div><div class="caja-n">' + esc(sig ? sig.nombre : '¡Llegaste!') + '</div><div class="caja-s">' + esc(sig ? ([fmtFecha(sig.fecha), dist].filter(Boolean).join(' · ') || 'Toca Navegar para abrir la ruta en Google Maps') : 'Todas las paradas marcadas como visitadas') + '</div></div>' +
-    (sig ? '<div class="btn-row"><button class="btn" type="button" id="cajaNav">Manejar</button><button class="btn" type="button" id="cajaVer">Ver ficha</button></div>' : '');
+  // Letrero de destino: distancia desde ti (GPS) o el tramo que lleva a la próxima parada
+  const ps = piernas(), pl = sig ? ps.find(x => x.b.id === sig.id) : null;
+  let km = '', desde = '';
+  if(sig && miPos){ km = fmtKm(hav(miPos, [sig.lat, sig.lng])); desde = 'desde tu posición, en línea recta'; }
+  else if(pl){ const I = infoVis(pl); km = fmtKm(I ? I.m : hav([pl.a.lat,pl.a.lng],[pl.b.lat,pl.b.lng])); desde = 'desde ' + (pl.a.nombre || 'la parada anterior') + (I ? ' · ' + fmtH(I.s) : ''); }
+  $('#caja').innerHTML = sig
+    ? '<div class="senal"><div class="senal-fila"><svg class="senal-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M5 10.5L12 4l7 6.5"/></svg><div class="senal-n">' + esc(sig.nombre) + '</div>' + (km ? '<div class="senal-km">' + esc(km) + '</div>' : '') + '</div>' +
+      '<div class="senal-s">' + esc([desde, fmtFecha(sig.fecha)].filter(Boolean).join(' · ') || 'Próxima parada del viaje') + '</div></div>' +
+      '<div class="btn-row senal-acc"><button class="btn primary" type="button" id="cajaNav">Manejar</button><button class="btn" type="button" id="cajaVer">Ver ficha</button></div>'
+    : '<div class="senal"><div class="senal-fila"><div class="senal-n">Fin del camino</div></div><div class="senal-s">Todas las paradas quedaron marcadas como visitadas</div></div>';
   if(sig) $('#cajaNav').onclick = () => iniciarNav(sig);
   if(sig) $('#cajaVer').onclick = () => ver(sig.id);
-  $('#tiles').innerHTML = [
-    [fmtKm(t.m), t.faltan ? 'Distancia (aprox.)' : 'Distancia por carretera'],
-    [t.s ? fmtH(t.s) : '—', 'Manejo estimado'],
-    [r.length, 'Paradas en ruta'],
-    [vis + ' / ' + r.length, 'Visitadas']
-  ].map(x => '<div class="tile"><div class="num">' + esc(x[0]) + '</div><div class="lbl">' + esc(x[1]) + '</div></div>').join('');
+  // Tira de ruta: un punto por parada sobre la línea, el avance en turquesa
+  const iSig = sig ? r.indexOf(sig) : r.length;
+  const pc = r.length > 1 ? Math.min(100, Math.max(0, iSig) * 100 / (r.length - 1)) : 0;
+  $('#tiles').innerHTML = r.length ? '<button type="button" class="tira" data-go="paradas" aria-label="Ver paradas: ' + vis + ' de ' + r.length + ' visitadas">' +
+    '<div class="tira-linea"><i style="width:' + pc + '%"></i>' + r.map((p, i) => '<span class="tira-p' + (p.visitado ? ' vis' : '') + (p === sig ? ' sig' : '') + '" style="left:' + (r.length > 1 ? i * 100 / (r.length - 1) : 0) + '%"></span>').join('') + '</div>' +
+    '<div class="tira-ext"><span>' + esc(r[0].nombre) + '</span><span>' + esc(r[r.length - 1].nombre) + '</span></div>' +
+    '<div class="tira-dat"><span><b>' + vis + '</b> de ' + r.length + ' paradas</span><span><b>' + esc(fmtKm(t.m)) + '</b>' + (t.faltan ? ' aprox.' : '') + '</span>' + (t.s ? '<span><b>' + esc(fmtH(t.s)) + '</b> de manejo</span>' : '') + '</div></button>' : '';
   const lugares = D.paradas.length - r.length;
   $('#k-paradas').innerHTML = '<span class="chip">' + r.length + ' en ruta</span>' + (lugares ? '<span class="chip">' + lugares + (lugares === 1 ? ' lugar' : ' lugares') + '</span>' : '') + '<span class="chip">' + D.paradas.filter(p => p.notas || p.links.length).length + ' con notas</span>';
   $('#k-grupo').innerHTML = G.fileId ? '<span class="chip">' + esc(G.nombre || 'Viaje compartido') + '</span><span class="chip">' + esc(estadoSync().txt) + '</span>' : '<span class="chip">Sin grupo</span>';
@@ -667,15 +784,15 @@ function pintarLista(){
     let leg = '';
     if(p.enRuta && idx[p.id] && idx[p.id] < r.length && !q && filtro !== 'otras'){
       const L = legs[p.id + '>' + r[idx[p.id]].id];
-      if(L) leg = '<div class="st-leg">↓ ' + (infoVis(L) ? fmtKm(infoVis(L).m) + ' · ' + fmtH(infoVis(L).s) : '≈ ' + fmtKm(hav([L.a.lat,L.a.lng],[L.b.lat,L.b.lng])) + ' en línea recta') + '</div>';
+      if(L) leg = '<div class="st-leg"><span class="hito">' + (infoVis(L) ? fmtKm(infoVis(L).m) + ' · ' + fmtH(infoVis(L).s) : '≈ ' + fmtKm(hav([L.a.lat,L.a.lng],[L.b.lat,L.b.lng])) + ' en línea recta') + '</span></div>';
     }
-    return '<div class="st"><div class="st-n ' + (p.visitado ? 'vis' : (idx[p.id] ? '' : 'off')) + '">' + esc(num) + '</div>' +
+    return '<div class="st' + (idx[p.id] ? ' en-ruta' : '') + (idx[p.id] === r.length ? ' ult' : '') + (idx[p.id] === 1 ? ' pri' : '') + '"><div class="st-n ' + (p.visitado ? 'vis' : (idx[p.id] ? '' : 'off')) + '">' + esc(num) + '</div>' +
       '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + (p.visitado ? ' <span class="chip ok">visitada</span>' : '') + '</div><div class="st-s">' + esc(sub || TIPOS[p.tipo]) + '</div></div>' +
-      '<div class="mv"><button type="button" data-up="' + i + '" ' + (i === 0 ? 'disabled' : '') + ' aria-label="Subir">▲</button><button type="button" data-down="' + i + '" ' + (i === D.paradas.length - 1 ? 'disabled' : '') + ' aria-label="Bajar">▼</button></div></div>' + leg;
+      '<div class="mv"><button type="button" data-up="' + i + '" ' + (i === 0 ? 'disabled' : '') + ' aria-label="Subir"><svg viewBox="0 0 24 24"><path d="M6 15l6-6 6 6"/></svg></button><button type="button" data-down="' + i + '" ' + (i === D.paradas.length - 1 ? 'disabled' : '') + ' aria-label="Bajar"><svg viewBox="0 0 24 24"><path d="M6 9l6 6 6-6"/></svg></button></div></div>' + leg;
   }).join('');
   $('#lista').innerHTML = n ? filas : '<div class="empty">' + (D.paradas.length ? 'Nada coincide con la búsqueda.' : 'Aún no hay paradas. Toca “+ Nueva parada”.') + '</div>';
   const t = totales();
-  $('#rutaInfo').textContent = t.n ? 'Ruta: ' + fmtKm(t.m) + (t.s ? ' · ' + fmtH(t.s) + ' de manejo' : '') + (t.faltan ? ' · ' + t.faltan + ' tramo(s) aún en línea recta' : '') + '. Los números son el orden de la ruta; ▲▼ cambia el orden.' : '';
+  $('#rutaInfo').textContent = t.n ? 'Ruta: ' + fmtKm(t.m) + (t.s ? ' · ' + fmtH(t.s) + ' de manejo' : '') + (t.faltan ? ' · ' + t.faltan + ' tramo(s) aún en línea recta' : '') + '. Los números son el orden de la ruta; las flechas cambian el orden.' : '';
 }
 $('#lista').addEventListener('click', e => {
   const v = e.target.closest('[data-ver]'); if(v){ ver(v.dataset.ver); return; }
@@ -1011,8 +1128,8 @@ function pintarMapa(){
   capaRuta.clearLayers(); capaPins.clearLayers();
   piernas().forEach(p => {
     const I = infoVis(p);
-    if(I) L.polyline(I.g, { color:'#16201b', weight:8, opacity:.9 }).addTo(capaRuta), L.polyline(I.g, { color:baseGoogle && p.ig ? '#2a68d1' : '#2E7553', weight:5 }).addTo(capaRuta);
-    else L.polyline([[p.a.lat,p.a.lng],[p.b.lat,p.b.lng]], { color:'#2E7553', weight:4, dashArray:'8 8' }).addTo(capaRuta);
+    if(I) L.polyline(I.g, { color:'#ffffff', weight:9, opacity:.95 }).addTo(capaRuta), L.polyline(I.g, { color:baseGoogle && p.ig ? '#2a68d1' : '#1FA9A6', weight:5 }).addTo(capaRuta);
+    else L.polyline([[p.a.lat,p.a.lng],[p.b.lat,p.b.lng]], { color:'#1FA9A6', weight:4, dashArray:'8 8' }).addTo(capaRuta);
   });
   const r = rutaParadas(), sig = siguiente();
   const mismo = {}, hecho = {};
@@ -1060,7 +1177,7 @@ const RICO = {
 function opcionesLugar(x){
   const L0 = { nombre:x.nombre, lat:x.lat, lng:x.lng };
   return [
-    { k:'nav', t:'Manejar', c:'#2E7553', ico:'#fff', fn:() => iniciarNav(L0) },
+    { k:'nav', t:'Manejar', c:'#00694A', ico:'#fff', fn:() => iniciarNav(L0) },
     { k:'add', t:'Guardar', c:'#ffcf33', fn:x.guardar },
     { k:'ver', t:'Ficha', c:'#7cc0f5', fn:x.ficha },
     { k:'gmap', t:'Google Maps', c:'#fff', fn:() => abrirFuera(x.url || gmaps(x)) },
@@ -1076,7 +1193,7 @@ function ruedaEnMarcador(m, x){
 }
 function opcionesRueda(p){
   return [
-    { k:'nav', t:'Manejar', c:'#2E7553', ico:'#fff', fn:() => iniciarNav(p) },
+    { k:'nav', t:'Manejar', c:'#00694A', ico:'#fff', fn:() => iniciarNav(p) },
     { k:'ver', t:'Ficha', c:'#7cc0f5', fn:() => ver(p.id) },
     { k:'edit', t:'Editar', c:'#ffcf33', fn:() => editar(p.id) },
     { k:'vis', t:p.visitado ? 'No visitada' : 'Visitada', c:p.visitado ? '#fff' : '#ffcf33', fn:() => { p.visitado = !p.visitado; tocar(p); guardar(); refrescar(); toast(p.visitado ? p.nombre + ': visitada' : p.nombre + ': pendiente', 'ok'); } },
@@ -1148,7 +1265,7 @@ const CATS = {
   bencina:{ t:'Bencina', ico:'⛽', c:'#f4b4ae', tipo:'combustible' },
   camping:{ t:'Camping', ico:'⛺', c:'#9fe0b8', tipo:'camping' },
   atractivo:{ t:'Atractivos', ico:'★', c:'#b9e6ff', tipo:'atractivo' },
-  parque:{ t:'Parques', ico:'▲', c:'#2E7553', tipo:'atractivo' }
+  parque:{ t:'Parques', ico:'▲', c:'#00694A', tipo:'atractivo' }
 };
 const CKEY = 'ra_cerca';
 let cercaRes = null, cercaCat = 'todo', cercaRadio = 15, cercaOrigen = null, capaCerca = null;
@@ -1532,7 +1649,7 @@ function sugerir(){
   const nq = norm(q);
   const mias = D.paradas.filter(p => conCoord(p) && (norm(p.nombre).includes(nq) || norm(p.notas).includes(nq))).slice(0, 6);
   const r = rutaParadas();
-  let html = mias.map(p => '<div class="sg" tabindex="0" data-sp="' + esc(p.id) + '"><div class="sg-i" style="background:#2E7553;color:#fff">' + esc(r.indexOf(p) + 1 || LETRA[p.tipo] || '•') + '</div><div><div class="sg-t">' + esc(p.nombre) + '</div><div class="sg-s">En tu viaje</div></div></div>').join('');
+  let html = mias.map(p => '<div class="sg" tabindex="0" data-sp="' + esc(p.id) + '"><div class="sg-i" style="background:#00694A;color:#fff">' + esc(r.indexOf(p) + 1 || LETRA[p.tipo] || '•') + '</div><div><div class="sg-t">' + esc(p.nombre) + '</div><div class="sg-s">En tu viaje</div></div></div>').join('');
   html += '<div id="sgWeb">' + (q.length >= 3 ? '<div class="sg"><div class="sg-i">…</div><div class="sg-s">Buscando lugares…</div></div>' : '') + '</div>';
   box.innerHTML = html; box.classList.remove('hidden');
   clearTimeout(bqT);
