@@ -306,6 +306,16 @@ textarea{ min-height:100px; resize:vertical; }
 .cal button.ini, .cal button.fin{ background:var(--senal); color:#fff; }
 .cal button.ini{ border-radius:22px 0 0 22px; } .cal button.fin{ border-radius:0 22px 22px 0; } .cal button.ini.fin{ border-radius:22px; }
 .cal-leyenda{ font-size:.78rem; color:var(--dim); margin-top:8px; }
+.pp-dias{ background:var(--senal); color:#fff; border-radius:12px; padding:12px 14px; margin-bottom:12px; box-shadow:inset 0 0 0 4px var(--senal), inset 0 0 0 6px #fff; }
+.pp-dias b{ display:block; font-size:1.25rem; font-weight:800; } .pp-dias span{ font-size:.86rem; opacity:.92; }
+.pp{ border-top:1px solid var(--border); padding:10px 0; }
+.pp-h{ display:flex; justify-content:space-between; gap:10px; font-weight:800; margin-bottom:6px; }
+.pp-h b{ font-variant-numeric:tabular-nums; }
+.pp-it{ display:flex; gap:6px; align-items:center; margin-bottom:6px; }
+.pp-it input{ flex:1; min-width:0; padding:7px 9px; }
+.pp-it input.din{ flex:0 1 130px; text-align:right; font-variant-numeric:tabular-nums; }
+.pp-n{ flex:1; font-size:.9rem; font-weight:700; } .pp-n small{ color:var(--dim); font-weight:600; margin-left:4px; }
+.pp-tot{ display:flex; justify-content:space-between; border-top:2px solid var(--text); padding-top:10px; margin-top:4px; font-weight:800; font-size:1.15rem; }
 .tabs3{ display:flex; width:100%; } .tabs3 button{ flex:1; padding:9px 6px; font-size:.92rem; }
 .dia{ position:relative; padding-left:52px; padding-bottom:16px; }
 .dia::before{ content:''; position:absolute; left:18px; top:0; bottom:0; width:4px; background:var(--baker); }
@@ -415,7 +425,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 38 · 6-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 39 · 6-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -515,7 +525,7 @@ function reemplazarTodo(lista){
   D.paradas = lista;
 }
 ordenar();
-function guardar(local){ try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast('No se pudo guardar en el teléfono', 'bad'); } if(!local && window.programarSync) window.programarSync(); }
+function guardar(local){ try{ if(typeof recalcularPresupuesto === 'function') recalcularPresupuesto(); }catch(e){} try{ localStorage.setItem(KEY, JSON.stringify(D)); }catch(e){ toast('No se pudo guardar en el teléfono', 'bad'); } if(!local && window.programarSync) window.programarSync(); }
 try{ navigator.storage && navigator.storage.persist && navigator.storage.persist(); }catch(e){}
 
 const conCoord = p => p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(p.lng);
@@ -1071,34 +1081,118 @@ function editarGasto(id){
     guardar(); cerrarModal(); refrescar(); toast((orig ? 'Gasto actualizado: ' : 'Gasto anotado: ') + clp(monto), 'ok');
   });
 }
+/* ---------- presupuesto: se arma con los días del viaje ---------- */
+const pesos = v => v ? '$' + Math.round(+v).toLocaleString('es-CL') : '';
+const leerPesos = v => +String(v || '').replace(/\D/g, '') || 0;
+function diasYNoches(){
+  const rv = rangoViaje(), r = D.paradas.filter(x => x.enRuta && x.fecha);
+  const noches = r.reduce((a, x) => a + Math.max(0, difDias(x.fecha, salidaDe(x) || x.fecha)), 0);
+  return { dias:rv ? difDias(rv.ini, rv.fin) + 1 : 0, noches, ini:rv && rv.ini, fin:rv && rv.fin, conNoches:r.filter(x => difDias(x.fecha, salidaDe(x) || x.fecha) > 0) };
+}
+function kmRuta(){ const r = rutaParadas(); let m = 0; for(let i = 1; i < r.length; i++) m += hav([r[i - 1].lat, r[i - 1].lng], [r[i].lat, r[i].lng]) * KM_RUTA; return m / 1000; }
+// Calcula los montos de cada categoría a partir del plan
+function calcularPlan(pl){
+  const dn = diasYNoches(), m = {};
+  const nochesDe = s => Math.max(0, difDias(s.fecha, salidaDe(s) || s.fecha));
+  m.aloja = pl.alojaModo === 'parada' ? dn.conNoches.reduce((a, s) => a + nochesDe(s) * (+(pl.alojaPar || {})[s.id] || 0), 0) : dn.noches * (+pl.alojaPrecio || 0);
+  m.comida = dn.dias * (+pl.comidaDia || 0);
+  const rd = (rendimiento() || {}).kml || (+pl.rend) || 13;
+  m.bencina = pl.litro ? Math.round(kmRuta() / rd * (+pl.litro)) : 0;
+  ['transporte', 'paseos', 'otros'].forEach(k => m[k] = ((pl.items || {})[k] || []).reduce((a, it) => a + (+it.m || 0), 0));
+  return { m, dn, rd };
+}
 function editarPresupuesto(){
-  const P = presu(), [n1, n2] = nombresViaje(), m = (P && P.montos) || {};
-  const num = v => v ? '$' + Math.round(+v).toLocaleString('es-CL') : '';
-  modal('<div class="modal-head"><h2>Presupuesto del viaje</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
-    '<form id="fP" class="grid2">' +
-    '<label class="f span2">Total esperado (CLP)<input id="pTot" class="monto din" inputmode="numeric" value="' + num(P && P.monto) + '" placeholder="$0"></label>' +
-    '<div class="span2 dim small">Por categoría (opcional). Si el total queda vacío, se usa la suma.</div>' +
-    Object.keys(CATG).map(k => '<label class="f">' + CATG[k][0] + ' ' + CATG[k][1] + '<input class="din" data-k="' + k + '" inputmode="numeric" value="' + num(m[k]) + '" placeholder="$0"></label>').join('') +
-    '<label class="f span2">Inicio del viaje (desde aquí se leen las compras del correo)<input id="pDesde" type="date" value="' + esc((P && P.desde) || '') + '"></label>' +
-    '<div class="span2 f" style="margin-top:6px">El auto (para el aviso de bencina)</div>' +
-    '<label class="f">Estanque (litros)<input id="pEst" type="number" min="10" step="1" value="' + ((P && P.estanque) || '') + '" placeholder="35"></label>' +
-    '<label class="f">Rendimiento (km/L)<input id="pRend" type="number" min="3" step="0.1" value="' + ((P && P.rend) || '') + '" placeholder="13"></label>' +
-    '<div class="span2 f" style="margin-top:6px">Quiénes viajan</div>' +
-    '<label class="f">Persona 1<input id="pN1" value="' + esc(n1) + '"></label><label class="f">Persona 2<input id="pN2" value="' + esc(n2) + '"></label>' +
-    '</form>' +
-    '<div class="modal-foot"><span></span><div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="submit" form="fP">Guardar</button></div></div>');
-  document.querySelectorAll('#fP .din').forEach(i => i.addEventListener('input', () => { const n = i.value.replace(/\D/g, ''); i.value = n ? '$' + (+n).toLocaleString('es-CL') : ''; }));
-  $('#fP').addEventListener('submit', e => {
-    e.preventDefault();
-    const montos = {}; let suma = 0;
-    document.querySelectorAll('#fP [data-k]').forEach(i => { const v = +i.value.replace(/\D/g, ''); if(v){ montos[i.dataset.k] = v; suma += v; } });
-    const tot = +$('#pTot').value.replace(/\D/g, '') || suma;
-    const p = P || nuevaParada({ presupuesto:true, enRuta:false, tipo:'otro', nombre:'Presupuesto' });
-    Object.assign(p, { estanque:+$('#pEst').value || 0, rend:+$('#pRend').value || 0 });
-    Object.assign(p, { monto:tot, montos, desde:$('#pDesde').value, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
-    tocar(p); if(!P){ p.pos = sigPos(); D.paradas.push(p); }
-    guardar(); cerrarModal(); refrescar(); toast('Presupuesto guardado', 'ok');
+  const P = presu(), [n1, n2] = nombresViaje();
+  const pl = JSON.parse(JSON.stringify((P && P.plan) || { alojaModo:'todo', alojaPrecio:'', alojaPar:{}, comidaDia:'', litro:'', items:{ transporte:[], paseos:[], otros:[] } }));
+  pl.items = pl.items || { transporte:[], paseos:[], otros:[] }; ['transporte', 'paseos', 'otros'].forEach(k => pl.items[k] = pl.items[k] || []);
+  pl.rend = (P && P.rend) || '';
+  // si venía de antes con montos fijos por categoría y sin plan, se conservan como ítems
+  if(P && !P.plan && P.montos) ['transporte', 'paseos', 'otros'].forEach(k => { if(+P.montos[k]) pl.items[k].push({ n:CATG[k][1], m:+P.montos[k] }); });
+  if(P && !P.plan && P.montos && +P.montos.comida && !pl.comidaDia){ const dn0 = diasYNoches(); if(dn0.dias) pl.comidaDia = Math.round(P.montos.comida / dn0.dias); }
+  function pintar(){
+    const { m, dn, rd } = calcularPlan(pl), tot = Object.values(m).reduce((a, v) => a + v, 0), km = Math.round(kmRuta());
+    const fila = (k, contenido) => '<div class="pp"><div class="pp-h"><span>' + CATG[k][0] + ' ' + CATG[k][1] + '</span><b>' + (m[k] ? pesos(m[k]) : '—') + '</b></div>' + contenido + '</div>';
+    const items = k => pl.items[k].map((it, i) => '<div class="pp-it"><input data-it="' + k + '" data-i="' + i + '" data-c="n" value="' + esc(it.n) + '" placeholder="Detalle"><input class="din" data-it="' + k + '" data-i="' + i + '" data-c="m" inputmode="numeric" value="' + pesos(it.m) + '" placeholder="$0"><button class="x" type="button" data-del="' + k + '" data-i="' + i + '" aria-label="Quitar">✕</button></div>').join('') +
+      '<button class="btn sm" type="button" data-add="' + k + '">+ Agregar</button>';
+    modal('<div class="modal-head"><h2>Presupuesto del viaje</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+      '<div class="pp-dias">' + (dn.dias ? '<b>' + dn.dias + ' días · ' + dn.noches + ' noches</b><span>' + esc(fmtFecha(dn.ini) + ' → ' + fmtFecha(dn.fin)) + (km ? ' · ~' + km.toLocaleString('es-CL') + ' km' : '') + '</span>' : '<b>Sin fechas todavía</b><span>Pon llegada y partida a las paradas (Ruta → 📅) y aquí se cuentan los días.</span>') + '</div>' +
+      fila('aloja', '<div class="seg" id="ppModo" style="margin:6px 0 8px"><button type="button" data-m="todo"' + (pl.alojaModo !== 'parada' ? ' class="on"' : '') + '>Mismo precio</button><button type="button" data-m="parada"' + (pl.alojaModo === 'parada' ? ' class="on"' : '') + '>Por parada</button></div>' +
+        (pl.alojaModo === 'parada'
+          ? (dn.conNoches.length ? dn.conNoches.map(s => { const n = Math.max(0, difDias(s.fecha, salidaDe(s))); return '<div class="pp-it"><span class="pp-n">' + esc(s.nombre) + '<small>' + n + (n === 1 ? ' noche' : ' noches') + ' × </small></span><input class="din" data-par="' + esc(s.id) + '" inputmode="numeric" value="' + pesos((pl.alojaPar || {})[s.id]) + '" placeholder="$ por noche"></div>'; }).join('') : '<p class="dim small" style="margin:0">Ninguna parada tiene noches todavía.</p>')
+          : '<div class="pp-it"><span class="pp-n">' + dn.noches + ' noches × </span><input class="din" id="ppAloja" inputmode="numeric" value="' + pesos(pl.alojaPrecio) + '" placeholder="$ por noche (los dos)"></div>')) +
+      fila('comida', '<div class="pp-it"><span class="pp-n">' + dn.dias + ' días × </span><input class="din" id="ppComida" inputmode="numeric" value="' + pesos(pl.comidaDia) + '" placeholder="$ por día (los dos)"></div>') +
+      fila('bencina', '<div class="pp-it"><span class="pp-n">~' + km.toLocaleString('es-CL') + ' km ÷ ' + (Math.round(rd * 10) / 10).toLocaleString('es-CL') + ' km/L × </span><input class="din" id="ppLitro" inputmode="numeric" value="' + pesos(pl.litro) + '" placeholder="$ por litro"></div>') +
+      fila('transporte', items('transporte')) + fila('paseos', items('paseos')) + fila('otros', items('otros')) +
+      '<div class="pp-tot"><span>Total esperado</span><b>' + pesos(tot) + '</b></div>' +
+      '<details class="small" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Auto, viajeros y correo</summary><div class="grid2" style="margin-top:8px">' +
+      '<label class="f">Estanque (litros)<input id="pEst" type="number" min="10" step="1" value="' + ((P && P.estanque) || '') + '" placeholder="35"></label>' +
+      '<label class="f">Rendimiento (km/L)<input id="pRend" type="number" min="3" step="0.1" value="' + (pl.rend || '') + '" placeholder="13"></label>' +
+      '<label class="f">Persona 1<input id="pN1" value="' + esc(n1) + '"></label><label class="f">Persona 2<input id="pN2" value="' + esc(n2) + '"></label>' +
+      '<label class="f span2">Leer compras del correo desde<input id="pDesde" type="date" value="' + esc((P && P.desde) || dn.ini || '') + '"></label></div></details>' +
+      '<div class="modal-foot"><span></span><div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="button" id="ppOk">Guardar</button></div></div>');
+    const re = () => { const y = document.querySelector('.modal-bg').scrollTop; pintar(); document.querySelector('.modal-bg').scrollTop = y; };
+    document.querySelectorAll('.modal .din').forEach(i => {
+      i.addEventListener('input', () => { const n = i.value.replace(/\D/g, ''); i.value = n ? '$' + (+n).toLocaleString('es-CL') : ''; });
+      i.addEventListener('change', re);
+    });
+    const bind = (sel, fn) => { const el = $(sel); if(el) el.addEventListener('input', () => fn(el)); };
+    bind('#ppAloja', el => pl.alojaPrecio = leerPesos(el.value));
+    bind('#ppComida', el => pl.comidaDia = leerPesos(el.value));
+    bind('#ppLitro', el => pl.litro = leerPesos(el.value));
+    bind('#pRend', el => { pl.rend = +el.value || ''; });
+    $('#pRend').addEventListener('change', re);
+    document.querySelectorAll('[data-par]').forEach(el => el.addEventListener('input', () => { pl.alojaPar = pl.alojaPar || {}; pl.alojaPar[el.dataset.par] = leerPesos(el.value); }));
+    document.querySelectorAll('[data-it]').forEach(el => el.addEventListener('input', () => { const it = pl.items[el.dataset.it][+el.dataset.i]; if(el.dataset.c === 'm') it.m = leerPesos(el.value); else it.n = el.value; }));
+    document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { pl.items[b.dataset.add].push({ n:'', m:0 }); re(); const ins = document.querySelectorAll('[data-it="' + b.dataset.add + '"][data-c="n"]'); if(ins.length) ins[ins.length - 1].focus(); });
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { pl.items[b.dataset.del].splice(+b.dataset.i, 1); re(); });
+    $('#ppModo').onclick = e => { const b = e.target.closest('[data-m]'); if(!b) return; pl.alojaModo = b.dataset.m; if(pl.alojaModo === 'parada' && pl.alojaPrecio){ pl.alojaPar = pl.alojaPar || {}; diasYNoches().conNoches.forEach(s => { if(!pl.alojaPar[s.id]) pl.alojaPar[s.id] = pl.alojaPrecio; }); } re(); };
+    $('#ppOk').onclick = () => {
+      ['transporte', 'paseos', 'otros'].forEach(k => pl.items[k] = pl.items[k].filter(it => it.n.trim() || it.m));
+      const { m } = calcularPlan(pl), montos = {}; Object.keys(m).forEach(k => { if(m[k]) montos[k] = m[k]; });
+      const p = P || nuevaParada({ presupuesto:true, enRuta:false, tipo:'otro', nombre:'Presupuesto' });
+      const plan = Object.assign({}, pl); delete plan.rend;
+      Object.assign(p, { plan, montos, monto:Object.values(montos).reduce((a, v) => a + v, 0), estanque:+$('#pEst').value || 0, rend:+$('#pRend').value || 0, desde:$('#pDesde').value, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
+      tocar(p); if(!P){ p.pos = sigPos(); D.paradas.push(p); }
+      guardar(); cerrarModal(); refrescar(); toast('Presupuesto guardado: ' + pesos(p.monto), 'ok');
+    };
+  }
+  pintar();
+}
+// El presupuesto guardado se recalcula solo cuando cambian las fechas o la ruta
+function recalcularPresupuesto(){
+  const P = presu(); if(!P || !P.plan) return;
+  const { m } = calcularPlan(Object.assign({ rend:P.rend }, P.plan)), montos = {}; Object.keys(m).forEach(k => { if(m[k]) montos[k] = m[k]; });
+  const tot = Object.values(montos).reduce((a, v) => a + v, 0);
+  if(tot !== P.monto || JSON.stringify(montos) !== JSON.stringify(P.montos || {})){ P.montos = montos; P.monto = tot; tocar(P); }
+}
+
+/* ---------- correr las paradas siguientes al cambiar fechas ---------- */
+// delta en días: corre llegada y partida de todas las paradas con fecha que vienen después en la ruta
+function avisarCorrimiento(p, movidas, antes, sinCambios){
+  if(!movidas.length){ if(sinCambios) sinCambios(); return; }
+  const d = difDias(movidas[0].fecha, movidas[0].x.fecha);
+  // eventos que quedaron fuera de su parada (ej. un ferry con fecha fija)
+  const fuera = eventos().filter(e => e.fecha && movidas.some(m => m.x.id === e.grupo && (e.fecha < m.x.fecha || e.fecha > (salidaDe(m.x) || m.x.fecha))));
+  toast('Se ' + (movidas.length === 1 ? 'corrió 1 parada siguiente' : 'corrieron ' + movidas.length + ' paradas siguientes') + ' ' + (d > 0 ? '+' : '') + d + (Math.abs(d) === 1 ? ' día' : ' días') + (fuera.length ? '. Revisa: ' + fuera.map(e => e.nombre).join(', ') + ' quedó fuera de su parada' : ''), fuera.length ? 'bad' : 'ok',
+    { t:'Deshacer', fn:() => { movidas.forEach(m => { m.x.fecha = m.fecha; m.x.salida = m.salida; m.x.noches = m.noches; tocar(m.x); }); if(antes){ Object.assign(p, antes); tocar(p); } guardar(); refrescar(); toast('Fechas como estaban'); } });
+}
+function correrSiguientes(p, delta){
+  if(!delta) return [];
+  const r = D.paradas.filter(x => x.enRuta), i = r.indexOf(p), movidas = [];
+  r.slice(i + 1).forEach(x => {
+    if(!x.fecha) return;
+    const sal = salidaDe(x);
+    movidas.push({ x, fecha:x.fecha, salida:x.salida, noches:x.noches });
+    x.fecha = sumarDias(x.fecha, delta); x.salida = sal ? sumarDias(sal, delta) : ''; tocar(x);
   });
+  return movidas;
+}
+// Si no hay fecha de partida anterior, solo empuja lo que quede encima
+function empujarSiSuperpone(p){
+  const r = D.paradas.filter(x => x.enRuta), i = r.indexOf(p), sal = salidaDe(p);
+  const sig = r.slice(i + 1).find(x => x.fecha);
+  if(!sal || !sig || sig.fecha >= sal) return [];
+  return correrSiguientes(p, difDias(sig.fecha, sal));
 }
 
 /* ---------- compras desde Gmail (avisos de BancoEstado) ----------
@@ -1501,11 +1595,15 @@ function elegirFechas(id, volverFicha){
     });
     $('#calX').onclick = () => { p.fecha = ''; p.salida = ''; p.noches = ''; tocar(p); guardar(); cerrarModal(); refrescar(); toast('Fechas quitadas de ' + p.nombre); };
     $('#calOk').onclick = () => {
-      const b = C.b || C.a;
-      p.fecha = C.a; p.salida = b; p.noches = String(difDias(C.a, b)); tocar(p); guardar(); cerrarModal(); refrescar();
-      // ofrecer la parada siguiente sin fechas, para encadenar
-      const sig2 = r.slice(i + 1).find(x => !x.fecha);
-      toast(p.nombre + ': ' + rangoParada(p), 'ok', sig2 ? { t:'Siguiente: ' + sig2.nombre, fn:() => elegirFechas(sig2.id) } : undefined);
+      const b = C.b || C.a, antes = { fecha:p.fecha, salida:p.salida, noches:p.noches }, salAntes = salidaDe(p);
+      p.fecha = C.a; p.salida = b; p.noches = String(difDias(C.a, b)); tocar(p);
+      const movidas = salAntes ? correrSiguientes(p, difDias(salAntes, b)) : empujarSiSuperpone(p);
+      guardar(); cerrarModal(); refrescar();
+      avisarCorrimiento(p, movidas, antes, () => {
+        // ofrecer la parada siguiente sin fechas, para encadenar
+        const sig2 = r.slice(i + 1).find(x => !x.fecha);
+        toast(p.nombre + ': ' + rangoParada(p), 'ok', sig2 ? { t:'Siguiente: ' + sig2.nombre, fn:() => elegirFechas(sig2.id) } : undefined);
+      });
       if(volverFicha) ver(p.id);
     };
   }
@@ -1635,10 +1733,13 @@ function editar(id, centro, pre){
     Object.assign(p, { nombre, tipo:$('#eTipo').value, fecha:$('#eFecha').value, salida:$('#eRuta').checked ? $('#eSal').value : '', enRuta:$('#eRuta').checked, lat:c ? c[0] : null, lng:c ? c[1] : null,
       grupo:$('#eRuta').checked ? '' : $('#eGrupo').value, noches:$('#eNoches').value, costo:$('#eCosto').value, camping:$('#eCamp').value.trim(), notas:$('#eNotas').value.trim(), visitado:$('#eVis').checked,
       links:links.map(l => ({ t:l.t.trim(), u:l.u.trim() })).filter(l => l.u) });
+    const salAntes = orig && orig.enRuta ? salidaDe(orig) : '', antesF = orig ? { fecha:orig.fecha, salida:orig.salida, noches:orig.noches } : null;
     if(orig){ Object.assign(orig, p); tocar(orig); } else { p.pos = sigPos(); tocar(p); D.paradas.push(p); }
+    const g = orig || p;
+    const movidas = g.enRuta && g.fecha ? (salAntes ? correrSiguientes(g, difDias(salAntes, salidaDe(g) || g.fecha)) : empujarSiSuperpone(g)) : [];
     guardar(); cerrarModal(); refrescar(); calcularRuta();
-    const g = orig || p, dg = grupoDe(g);
-    toast(g.enRuta ? (orig ? 'Cambios guardados' : 'Parada agregada al final de la ruta: ordénala en Ruta') : (dg ? 'Guardado en el grupo ' + dg.s.nombre : 'Guardado en Sin ubicación'), 'ok');
+    const dg = grupoDe(g);
+    if(movidas.length){ avisarCorrimiento(g, movidas, antesF); } else toast(g.enRuta ? (orig ? 'Cambios guardados' : 'Parada agregada al final de la ruta: ordénala en Ruta') : (dg ? 'Guardado en el grupo ' + dg.s.nombre : 'Guardado en Sin ubicación'), 'ok');
     if(!g.enRuta && dg) abrirGrupo(dg.s.id);
   });
   setTimeout(() => { if(!orig) $('#eNom').focus(); }, 50);
@@ -1745,7 +1846,7 @@ $('#fileImport').onchange = async e => {
     if(/^\s*[{[]/.test(txt)){
       const j = JSON.parse(txt); const arr = Array.isArray(j) ? j : j.paradas;
       if(!Array.isArray(arr)) throw 0;
-      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), evento:!!p.evento, hora:String(p.hora || ''), dur:String(p.dur || ''), gasto:!!p.gasto, monto:+p.monto || 0, cat:String(p.cat || ''), pago:String(p.pago || ''), presupuesto:!!p.presupuesto, montos:p.montos || null, nombres:p.nombres || null, gm:String(p.gm || ''), desde:String(p.desde || ''), salida:String(p.salida || ''), litros:+p.litros || 0, odo:+p.odo || 0, fav:!!p.fav, tarea:!!p.tarea, diario:!!p.diario, estanque:+p.estanque || 0, rend:+p.rend || 0, links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
+      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), evento:!!p.evento, hora:String(p.hora || ''), dur:String(p.dur || ''), gasto:!!p.gasto, monto:+p.monto || 0, cat:String(p.cat || ''), pago:String(p.pago || ''), presupuesto:!!p.presupuesto, montos:p.montos || null, nombres:p.nombres || null, gm:String(p.gm || ''), desde:String(p.desde || ''), salida:String(p.salida || ''), litros:+p.litros || 0, odo:+p.odo || 0, fav:!!p.fav, tarea:!!p.tarea, diario:!!p.diario, estanque:+p.estanque || 0, rend:+p.rend || 0, plan:p.plan || null, links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
     } else {
       const filas = parseCSV(txt); const h = filas.shift().map(x => x.trim().toLowerCase());
       const col = n => h.findIndex(x => n.some(y => x.startsWith(y)));
