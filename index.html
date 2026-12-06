@@ -148,6 +148,10 @@ textarea{ min-height:100px; resize:vertical; }
 .lg.vis .lg-t{ color:var(--dim); }
 .grp-ficha{ display:block; font-size:.86rem; color:var(--dim); margin:-4px 0 10px; }
 .grp-ficha button{ background:none; border:none; padding:0; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.grp-buscar{ margin:0 0 10px; }
+.bm-grid{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
+.bm{ justify-content:flex-start; gap:10px; }
+.bm span{ width:22px; text-align:center; }
 .grp-vacio{ font-size:.9rem; color:var(--dim); padding:4px 0 2px; }
 .grp-vacio button{ background:none; border:none; padding:0; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
 
@@ -294,7 +298,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 24 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 25 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -491,6 +495,7 @@ function pintarInicio(){
       '<div class="grp-hw"><button type="button" class="grp-h" data-grp="' + esc(s.id) + '" aria-expanded="' + abierto + '"><span class="tx"><span class="grp-t">' + esc(s.nombre) + '</span>' + (sub ? '<br><span class="grp-s">' + esc(sub) + '</span>' : '') + '</span><span class="grp-cont' + ((buscando ? items.length : total) ? '' : ' cero') + '">' + (buscando ? items.length : total) + '</span></button>' + btnMaps(s, 'st-maps') + '</div>' +
       '<div class="grp-body">' +
       '<div class="grp-ficha">' + (s.notas ? esc(s.notas.split('\n')[0]) + ' ' : '') + '<button type="button" data-ver="' + esc(s.id) + '">Ficha de ' + esc(s.nombre) + '</button></div>' +
+      '<button type="button" class="btn sm grp-buscar" data-buscar="' + esc(s.id) + '">Buscar cerca en Google Maps</button>' +
       (items.length ? '<div class="lugares">' + items.map(x => filaLugar(x.p, x.g)).join('') + '</div>'
         : '<div class="grp-vacio">' + (buscando ? 'Nada coincide aquí.' : 'Nada guardado cerca de ' + esc(s.nombre) + ' todavía. ') + (buscando ? '' : '<button type="button" data-nuevo-en="' + esc(s.id) + '">Agregar un lugar</button>') + '</div>') +
       '</div></section>';
@@ -506,6 +511,7 @@ $('#q').addEventListener('input', pintarInicio);
 $('#filtros').addEventListener('click', e => { const b = e.target.closest('[data-tipo]'); if(!b) return; tipoF = b.dataset.tipo; pintarInicio(); });
 $('#grupos').addEventListener('click', e => {
   const v = e.target.closest('[data-ver]'); if(v){ ver(v.dataset.ver); return; }
+  const bu = e.target.closest('[data-buscar]'); if(bu){ buscarCerca(bu.dataset.buscar); return; }
   const nu = e.target.closest('[data-nuevo-en]'); if(nu){ editar(null, null, { enRuta:false, tipo:'camping', grupo:nu.dataset.nuevoEn }); return; }
   const h = e.target.closest('[data-grp]');
   if(h && !$('#q').value.trim() && tipoF === 'todo'){ const id = h.dataset.grp; abiertos.has(id) ? abiertos.delete(id) : abiertos.add(id); guardarAbiertos(); pintarInicio(); }
@@ -602,6 +608,143 @@ function pintarIr(){
 $('#irQ').addEventListener('input', pintarIr);
 $('#irApp').addEventListener('click', e => { const b = e.target.closest('[data-app]'); if(!b) return; escribirOpt('ra_appnav', b.dataset.app); pintarIr(); });
 
+/* ---------- Buscar cerca de una parada: OpenStreetMap (gratis) o Google Maps ---------- */
+const CATS = {
+  camping:{ t:'Camping', ico:'⛺', tipo:'camping', g:'camping' },
+  bencina:{ t:'Bencina', ico:'⛽', tipo:'combustible', g:'bencinera' },
+  comida:{ t:'Comida', ico:'🍴', tipo:'comida', g:'restaurantes' },
+  atractivo:{ t:'Atractivos', ico:'★', tipo:'atractivo', g:'atracciones turísticas' },
+  parque:{ t:'Parques', ico:'▲', tipo:'atractivo', g:'parque nacional' }
+};
+const CKEY = 'ra_cerca';
+function clasificar(t){
+  if(t.boundary === 'national_park' || t.boundary === 'protected_area' || t.leisure === 'nature_reserve') return 'parque';
+  if(t.amenity === 'fuel') return 'bencina';
+  if(t.tourism === 'camp_site' || t.tourism === 'caravan_site') return 'camping';
+  if(/^(restaurant|cafe|fast_food|pub|bar|ice_cream)$/.test(t.amenity || '')) return 'comida';
+  return 'atractivo';
+}
+const OVERPASS = ['https://overpass-api.de/api/interpreter', 'https://overpass.kumi.systems/api/interpreter', 'https://maps.mail.ru/osm/tools/overpass/api/interpreter'];
+async function overpass(q){
+  let ultimo = null;
+  for(const u of OVERPASS){
+    const ctl = new AbortController(), t = setTimeout(() => ctl.abort(), 15000);
+    try{
+      const r = await fetch(u, { method:'POST', body:'data=' + encodeURIComponent(q), headers:{ 'Content-Type':'application/x-www-form-urlencoded' }, signal:ctl.signal });
+      if(!r.ok){ ultimo = new Error(r.status === 429 || r.status === 504 ? 'El servicio de mapas está ocupado: intenta en un minuto.' : 'El servicio de mapas respondió con error ' + r.status + '.'); continue; }
+      const j = await r.json();
+      // Si el servidor corta la búsqueda responde "bien" pero con un aviso: se prueba el siguiente servidor
+      if(j.remark && /error|timed out|out of memory/i.test(j.remark)){ ultimo = new Error('El servicio de mapas no alcanzó a terminar la búsqueda.'); continue; }
+      return j.elements || [];
+    }catch(e){ ultimo = new Error(navigator.onLine ? (e.name === 'AbortError' ? 'El servicio de mapas tardó demasiado.' : 'No se pudo conectar con el servicio de mapas.') : 'Sin conexión.'); }
+    finally{ clearTimeout(t); }
+  }
+  throw ultimo || new Error('No se pudo consultar.');
+}
+async function consultarOverpass(o, radio){
+  const m = Math.round(radio * 1000), a = '(around:' + m + ',' + o.lat + ',' + o.lng + ')';
+  const qLugares = '[out:json][timeout:25];(' +
+    'nw' + a + '["amenity"~"^(restaurant|cafe|fast_food|pub|bar|ice_cream)$"];' +
+    'nw' + a + '["amenity"="fuel"];' +
+    'nw' + a + '["tourism"~"^(camp_site|caravan_site|attraction|viewpoint|museum)$"];' +
+    'nw' + a + '["natural"~"^(waterfall|glacier|hot_spring|cave_entrance)$"]["name"];' +
+    'nw' + a + '["historic"~"^(monument|memorial|ruins|archaeological_site|church|fort|building)$"]["name"];' +
+    ');out center tags 300;';
+  const mp = Math.round(Math.max(radio, 15) * 1000), ap = '(around:' + mp + ',' + o.lat + ',' + o.lng + ')';
+  const qParques = '[out:json][timeout:25];(' +
+    'wr' + ap + '["boundary"="national_park"]["name"];' +
+    'wr' + ap + '["boundary"="protected_area"]["name"];' +
+    'wr' + ap + '["leisure"="nature_reserve"]["name"];' +
+    ');out center tags 60;';
+  const [rl, rp] = await Promise.allSettled([overpass(qLugares), overpass(qParques)]);
+  if(rl.status === 'rejected' && rp.status === 'rejected') throw rl.reason;
+  const els = (rl.status === 'fulfilled' ? rl.value : []).concat(rp.status === 'fulfilled' ? rp.value : []);
+  const vistos = new Set();
+  const res = els.map(e => {
+    const t = e.tags || {}, lat = e.lat != null ? e.lat : e.center && e.center.lat, lng = e.lon != null ? e.lon : e.center && e.center.lon;
+    if(lat == null || lng == null) return null;
+    const cat = clasificar(t);
+    if(cat === 'atractivo' && !(t.name || t['name:es'])) return null;
+    const nombre = t.name || t['name:es'] || (cat === 'bencina' ? (t.brand || t.operator || 'Estación de servicio') : cat === 'camping' ? 'Camping sin nombre' : cat === 'comida' ? 'Local de comida' : '');
+    if(!nombre) return null;
+    const k = cat + nombre + lat.toFixed(3) + lng.toFixed(3); if(vistos.has(k)) return null; vistos.add(k);
+    const web = t.website || t['contact:website'] || t.url || '';
+    return { n:nombre, cat, lat:+lat.toFixed(6), lng:+lng.toFixed(6), d:Math.round(hav([o.lat, o.lng], [lat, lng])),
+      h:t.opening_hours || '', tel:t.phone || t['contact:phone'] || '', web, sub:t.cuisine || t.protection_title || (cat === 'bencina' ? '' : t.brand) || '',
+      osm:'https://www.openstreetmap.org/' + e.type + '/' + e.id };
+  }).filter(Boolean).sort((x, y) => x.d - y.d);
+  res.parcial = rl.status === 'rejected' ? 'No pude traer restaurantes, bencina ni campings; muestro solo parques.' : rp.status === 'rejected' ? 'No pude traer los parques; muestro el resto.' : '';
+  return res;
+}
+
+const leerCacheCerca = () => { try{ return JSON.parse(leerOpt(CKEY)) || {}; }catch(e){ return {}; } };
+let BC = null;
+// Principal: abre Google Maps buscando alrededor de la parada (gratis, con fotos y reseñas)
+const BUSQ = [['⛺','Camping','camping'],['⛽','Bencina','bencinera'],['🍴','Restaurantes','restaurantes'],['🛒','Supermercado','supermercado'],['★','Atractivos','atracciones turísticas'],['👁','Miradores','mirador'],['♨','Termas','termas'],['▲','Parques','parque nacional'],['🏧','Cajero','cajero automático'],['🛏','Hospedaje','hostal']];
+const mapsBuscar = (q, s) => 'https://www.google.com/maps/search/' + encodeURIComponent(q) + '/@' + s.lat + ',' + s.lng + ',12z';
+function buscarCerca(id){
+  const s = D.paradas.find(x => x.id === id); if(!s || !conCoord(s)) return;
+  BC = null;
+  modal('<div class="modal-head"><div><div class="modal-kick">Buscar en Google Maps cerca de</div><h2>' + esc(s.nombre) + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<form id="bmF" class="toolbar"><input id="bmQ" placeholder="¿Qué buscas? Ej: camping con duchas" enterkeyhint="search" style="flex:1 1 200px"><button class="btn primary" type="submit">Buscar en Maps</button></form>' +
+    '<div class="bm-grid">' + BUSQ.map(b => '<a class="btn bm" href="' + esc(mapsBuscar(b[2], s)) + '" target="_blank" rel="noopener"><span aria-hidden="true">' + b[0] + '</span>' + esc(b[1]) + '</a>').join('') + '</div>' +
+    '<p class="dim small" style="margin:14px 0 0">Cuando encuentres uno que te guste en Maps, tócalo → <b>Compartir</b> → <b>Ruta Austral</b> y queda guardado en el grupo de ' + esc(s.nombre) + '.</p>' +
+    '<div class="modal-foot"><button class="btn sm" type="button" id="bmOsm">Ver una lista aquí (OpenStreetMap)</button></div>');
+  $('#bmF').onsubmit = e => { e.preventDefault(); const q = $('#bmQ').value.trim(); if(!q){ $('#bmQ').focus(); return; } window.open(mapsBuscar(q, s), '_blank', 'noopener'); };
+  $('#bmOsm').onclick = () => buscarOSM(id);
+}
+function buscarOSM(id, cat){
+  const s = D.paradas.find(x => x.id === id); if(!s || !conCoord(s)) return;
+  BC = { s, cat:cat || 'camping', radio:+(leerOpt('ra_radio') || 15), res:null, estado:'', msg:'', t:0 };
+  pintarBC(); cargarBC();
+}
+async function cargarBC(){
+  const b = BC, key = b.s.lat.toFixed(3) + ',' + b.s.lng.toFixed(3) + ',' + b.radio, c = leerCacheCerca();
+  b.res = c[key] ? c[key].r : null; b.t = c[key] ? c[key].t : 0; b.estado = b.res ? '' : 'cargando'; pintarBC();
+  if(!navigator.onLine){ b.estado = b.res ? 'offline' : 'sinred'; pintarBC(); return; }
+  try{
+    const r = await consultarOverpass({ lat:b.s.lat, lng:b.s.lng }, b.radio);
+    if(BC !== b) return;
+    b.res = r; b.t = Date.now(); b.estado = r.parcial ? 'parcial' : ''; b.msg = r.parcial || '';
+    const cc = leerCacheCerca(); if(r.length && !r.parcial) cc[key] = { t:b.t, r }; const ks = Object.keys(cc); if(ks.length > 25) ks.sort((x, y) => cc[x].t - cc[y].t).slice(0, ks.length - 25).forEach(k => delete cc[k]);
+    try{ localStorage.setItem(CKEY, JSON.stringify(cc)); }catch(e){}
+  }catch(e){ if(BC !== b) return; b.estado = b.res ? 'offline' : 'error'; b.msg = e.message; }
+  pintarBC();
+}
+const yaGuardado = x => lugares().find(p => conCoord(p) && p.nombre.trim().toLowerCase() === x.n.trim().toLowerCase() && hav([p.lat, p.lng], [x.lat, x.lng]) < 300);
+function pintarBC(){
+  const b = BC; if(!b) return;
+  const C = CATS[b.cat], gUrl = 'https://www.google.com/maps/search/' + encodeURIComponent(C.g) + '/@' + b.s.lat + ',' + b.s.lng + ',' + (b.radio <= 5 ? 14 : b.radio <= 15 ? 12 : 11) + 'z';
+  const lista = (b.res || []).filter(x => x.cat === b.cat);
+  let cuerpo;
+  if(b.estado === 'cargando') cuerpo = '<div class="empty">Buscando en OpenStreetMap…</div>';
+  else if(b.estado === 'sinred') cuerpo = '<div class="note warn">Sin conexión. Cuando tengas señal vuelve a abrir esta búsqueda.</div>';
+  else if(b.estado === 'error') cuerpo = '<div class="note warn">' + esc(b.msg) + '</div>';
+  else cuerpo = (b.estado === 'offline' ? '<div class="note warn">Sin conexión: muestro lo guardado de una búsqueda anterior.</div>' : b.msg ? '<div class="note warn">' + esc(b.msg) + '</div>' : '') +
+    (lista.length ? '<div class="lugares">' + lista.slice(0, 60).map((x, i) => {
+      const ya = yaGuardado(x), sub = [fmtKm(x.d), x.sub, x.h].filter(Boolean).join(' · ');
+      return '<div class="lg-fila"><div class="lg" style="cursor:default"><span class="lg-i ' + esc(C.tipo) + '">' + C.ico + '</span><span class="lg-tx"><span class="lg-t">' + esc(x.n) + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></div>' +
+        (ya ? '<span class="lg-maps" style="color:var(--dim)">✓<br>Guardado</span>' : '<button type="button" class="lg-maps bc-g" data-i="' + b.res.indexOf(x) + '" style="border:none;border-left:1px solid var(--border);background:none;font-family:inherit;cursor:pointer">＋<br>Guardar</button>') +
+        '<a class="lg-maps" href="https://www.google.com/maps/search/?api=1&query=' + encodeURIComponent(x.n) + '%20' + x.lat + '%2C' + x.lng + '" target="_blank" rel="noopener">' + PIN + 'Maps</a></div>';
+    }).join('') + '</div>' : '<div class="empty">No encontré ' + esc(C.t.toLowerCase()) + ' en OpenStreetMap a ' + b.radio + ' km. Prueba con más distancia o busca en Google Maps.</div>');
+  modal('<div class="modal-head"><div><div class="modal-kick">OpenStreetMap cerca de</div><h2>' + esc(b.s.nombre) + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<div class="filtros" id="bcCats" style="padding-bottom:10px">' + Object.keys(CATS).map(k => { const n = (b.res || []).filter(x => x.cat === k).length; return '<button type="button" class="filtro' + (k === b.cat ? ' on' : '') + '" data-c="' + k + '">' + CATS[k].ico + ' ' + CATS[k].t + (b.res ? ' <b>' + n + '</b>' : '') + '</button>'; }).join('') + '</div>' +
+    '<div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Hasta<select id="bcRadio" style="width:auto">' + [5, 15, 30, 50].map(r => '<option value="' + r + '"' + (r === b.radio ? ' selected' : '') + '>' + r + ' km</option>').join('') + '</select></label>' +
+    '<a class="btn sm" href="' + esc(gUrl) + '" target="_blank" rel="noopener" style="margin-left:auto">' + C.ico + ' Buscar en Google Maps</a></div>' +
+    '<p class="dim tiny" style="margin:0 0 10px">La lista viene de OpenStreetMap (gratis). Google Maps suele tener más lugares, fotos y reseñas: si encuentras uno ahí, compártelo a Ruta Austral y queda en este grupo.</p>' +
+    cuerpo);
+  $('#bcCats').onclick = e => { const k = e.target.closest('[data-c]'); if(k){ b.cat = k.dataset.c; pintarBC(); } };
+  $('#bcRadio').onchange = e => { b.radio = +e.target.value; escribirOpt('ra_radio', String(b.radio)); cargarBC(); };
+  document.querySelectorAll('.bc-g').forEach(btn => btn.onclick = () => {
+    const x = b.res[+btn.dataset.i];
+    const links = [{ t:'OpenStreetMap', u:x.osm }]; if(x.web) links.unshift({ t:'Sitio web', u:x.web });
+    const p = nuevaParada({ nombre:x.n, lat:x.lat, lng:x.lng, tipo:CATS[x.cat].tipo, enRuta:false, grupo:'', notas:[x.sub, x.h ? 'Horario: ' + x.h : '', x.tel ? 'Teléfono: ' + x.tel : ''].filter(Boolean).join('\n'), links, pos:sigPos() });
+    tocar(p); D.paradas.push(p); guardar(); refrescar();
+    const g = grupoDe(p); toast('Guardado en el grupo ' + (g ? g.s.nombre : b.s.nombre), 'ok');
+    pintarBC();
+  });
+}
+
 /* ---------- ficha: de Ruta Austral hacia Maps, Waze o quien sea ---------- */
 function ver(id){
   const p = D.paradas.find(x => x.id === id); if(!p) return;
@@ -616,11 +759,13 @@ function ver(id){
     '<div class="acc">' +
       (ml ? '<a class="btn primary ancho" href="' + esc(ml) + '" target="_blank" rel="noopener">Abrir en Google Maps</a>' : '') +
       (conCoord(p) ? '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">Cómo llegar</a><a class="btn" href="' + esc(waze(p)) + '" target="_blank" rel="noopener">Waze</a>' : '') +
+      (p.enRuta && n ? '<button class="btn" type="button" id="vBuscar">Buscar cerca en Maps</button>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vCerca">' + (cerca ? cerca + (cerca === 1 ? ' lugar cerca' : ' lugares cerca') : 'Lugares cerca') + '</button>' : '') +
       '<button class="btn" type="button" id="vComp">Compartir</button>' +
     '</div>' +
     '<label class="check" style="margin-top:12px"><input type="checkbox" id="vVis" ' + (p.visitado ? 'checked' : '') + '> ' + (p.enRuta ? 'Ya pasé por aquí' : 'Ya fui') + '</label>' +
     '<div class="modal-foot"><span></span><button class="btn" type="button" id="vEditar">Editar</button></div>');
+  if($('#vBuscar')) $('#vBuscar').onclick = () => buscarCerca(p.id);
   if($('#vCerca')) $('#vCerca').onclick = () => { cerrarModal(); abrirGrupo(p.id); };
   $('#vComp').onclick = () => compartir(p);
   $('#vVis').onchange = e => { p.visitado = e.target.checked; tocar(p); guardar(); refrescar(); };
