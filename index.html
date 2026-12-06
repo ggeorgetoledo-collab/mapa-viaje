@@ -149,6 +149,21 @@ textarea{ min-height:100px; resize:vertical; }
 .grp-ficha{ display:block; font-size:.86rem; color:var(--dim); margin:-4px 0 10px; }
 .grp-ficha button{ background:none; border:none; padding:0; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
 .grp-buscar{ margin:0 0 10px; }
+.evs{ background:var(--card); border:1px solid var(--border); border-radius:12px; overflow:hidden; box-shadow:var(--shd); margin-bottom:10px; }
+.ev-fila{ display:flex; align-items:stretch; border-bottom:1px solid var(--border); }
+.ev-fila:last-child{ border-bottom:none; }
+.ev{ flex:1; display:flex; align-items:center; gap:12px; padding:10px 14px; background:none; border:none; text-align:left; font:inherit; color:var(--text); cursor:pointer; }
+.ev.hecho .ev-t{ color:var(--dim); text-decoration:line-through; }
+.ev-cal{ width:44px; flex:none; border-radius:8px; overflow:hidden; text-align:center; border:1.5px solid var(--senal); background:var(--card); line-height:1.1; }
+.ev-cal b{ display:block; background:var(--senal); color:#fff; font-size:.68rem; font-weight:800; padding:2px 0; text-transform:uppercase; }
+.ev-cal span{ display:block; font-size:1.15rem; font-weight:800; padding:3px 0 2px; }
+.ev-cal.sin span{ font-size:.8rem; padding:7px 0 6px; color:var(--dim); }
+.ev-t{ font-weight:700; display:block; overflow-wrap:anywhere; } .ev-s{ font-size:.82rem; color:var(--dim); }
+.ev-s.pronto{ color:var(--warn); font-weight:700; }
+.ev-acc{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.prox{ display:flex; align-items:center; gap:12px; width:100%; margin:-6px 0 18px; padding:12px 14px; background:var(--warn-bg); border:1px solid transparent; border-radius:12px; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
+.prox .ev-cal{ border-color:var(--barcaza); } .prox .ev-cal b{ background:var(--barcaza); color:#1C2421; }
+.prox-k{ font-size:.8rem; font-weight:700; color:var(--warn); }
 .bm-grid{ display:grid; grid-template-columns:repeat(2, minmax(0,1fr)); gap:8px; }
 .bm{ justify-content:flex-start; gap:10px; }
 .bm span{ width:22px; text-align:center; }
@@ -298,7 +313,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 25 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 26 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -379,7 +394,9 @@ try{ navigator.storage && navigator.storage.persist && navigator.storage.persist
 
 const conCoord = p => p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(p.lng);
 const rutaParadas = () => D.paradas.filter(p => p.enRuta && conCoord(p));
-const lugares = () => D.paradas.filter(p => !p.enRuta);
+const lugares = () => D.paradas.filter(p => !p.enRuta && !p.evento);
+// Eventos (ferry, reservas…): ítems con evento:true, fecha, hora y la parada en "grupo"
+const eventos = () => D.paradas.filter(p => p.evento);
 /* Grupo de un lugar: la parada elegida a mano o, si no, la parada de la ruta más cercana (en línea recta).
    Si dos paradas están en el mismo punto (Cochrane ida y regreso) queda en la primera. */
 function grupoDe(p, r){
@@ -469,6 +486,10 @@ function pintarInicio(){
     $('#letLug').onclick = () => abrirGrupo(sig.id);
   } else $('#letrero').innerHTML = r.length ? '<div class="senal" style="margin-bottom:18px"><div class="senal-fila"><div class="senal-n">Fin del camino</div></div><div class="senal-s" style="padding-left:0">Todas las paradas quedaron marcadas como visitadas</div></div>' : '';
 
+
+  // Próximo evento (ferry, reserva…)
+  const pe = proximoEvento();
+  if(pe){ const pd = document.createElement('div'); pd.innerHTML = '<button type="button" class="prox" data-ev="' + esc(pe.id) + '">' + calEv(pe) + '<span style="flex:1"><span class="prox-k">Próximo evento · ' + esc(cuandoEv(pe)) + '</span><span class="ev-t">' + esc(pe.nombre) + '</span><span class="ev-s">' + esc([pe.hora, paradaDe(pe) ? paradaDe(pe).nombre : ''].filter(Boolean).join(' · ')) + '</span></span></button>'; $('#letrero').appendChild(pd.firstChild); }
   // Filtros por tipo
   const q = $('#q').value.trim().toLowerCase();
   const coincide = p => !q || (p.nombre + ' ' + p.notas + ' ' + p.camping + ' ' + TIPOS[p.tipo]).toLowerCase().includes(q);
@@ -489,13 +510,15 @@ function pintarInicio(){
     const n = r.indexOf(s) + 1, items = porGrupo[s.id] || [];
     const total = lugares().filter(p => { const g = grupoDe(p, r); return g && g.s === s; }).length;
     const abierto = buscando || abiertos.has(s.id);
-    const sub = [fmtFecha(s.fecha), s.noches ? s.noches + (s.noches == 1 ? ' noche' : ' noches') : '', s.visitado ? 'visitada' : ''].filter(Boolean).join(' · ');
+    const evs = eventosDe(s);
+    const sub = [fmtFecha(s.fecha), s.noches ? s.noches + (s.noches == 1 ? ' noche' : ' noches') : '', evs.length ? evs.length + (evs.length === 1 ? ' evento' : ' eventos') : '', s.visitado ? 'visitada' : ''].filter(Boolean).join(' · ');
     html += '<section class="grp' + (k === 0 ? ' pri' : '') + (k === visibles.length - 1 && !porGrupo._sin ? ' ult' : '') + (abierto ? ' abierto' : '') + '" id="g-' + esc(s.id) + '">' +
       '<div class="grp-n' + (s.visitado ? ' vis' : '') + '" aria-hidden="true">' + n + '</div>' +
       '<div class="grp-hw"><button type="button" class="grp-h" data-grp="' + esc(s.id) + '" aria-expanded="' + abierto + '"><span class="tx"><span class="grp-t">' + esc(s.nombre) + '</span>' + (sub ? '<br><span class="grp-s">' + esc(sub) + '</span>' : '') + '</span><span class="grp-cont' + ((buscando ? items.length : total) ? '' : ' cero') + '">' + (buscando ? items.length : total) + '</span></button>' + btnMaps(s, 'st-maps') + '</div>' +
       '<div class="grp-body">' +
       '<div class="grp-ficha">' + (s.notas ? esc(s.notas.split('\n')[0]) + ' ' : '') + '<button type="button" data-ver="' + esc(s.id) + '">Ficha de ' + esc(s.nombre) + '</button></div>' +
-      '<button type="button" class="btn sm grp-buscar" data-buscar="' + esc(s.id) + '">Buscar cerca en Google Maps</button>' +
+      (evs.length ? '<div class="evs">' + evs.map(filaEvento).join('') + '</div>' : '') +
+      '<div class="ev-acc"><button type="button" class="btn sm" data-nuevo-ev="' + esc(s.id) + '">+ Evento</button><button type="button" class="btn sm" data-buscar="' + esc(s.id) + '">Buscar cerca en Google Maps</button></div>' +
       (items.length ? '<div class="lugares">' + items.map(x => filaLugar(x.p, x.g)).join('') + '</div>'
         : '<div class="grp-vacio">' + (buscando ? 'Nada coincide aquí.' : 'Nada guardado cerca de ' + esc(s.nombre) + ' todavía. ') + (buscando ? '' : '<button type="button" data-nuevo-en="' + esc(s.id) + '">Agregar un lugar</button>') + '</div>') +
       '</div></section>';
@@ -509,8 +532,11 @@ function pintarInicio(){
 }
 $('#q').addEventListener('input', pintarInicio);
 $('#filtros').addEventListener('click', e => { const b = e.target.closest('[data-tipo]'); if(!b) return; tipoF = b.dataset.tipo; pintarInicio(); });
+$('#letrero').addEventListener('click', e => { const ev = e.target.closest('[data-ev]'); if(ev) verEvento(ev.dataset.ev); });
 $('#grupos').addEventListener('click', e => {
+  const ev = e.target.closest('[data-ev]'); if(ev){ verEvento(ev.dataset.ev); return; }
   const v = e.target.closest('[data-ver]'); if(v){ ver(v.dataset.ver); return; }
+  const ne = e.target.closest('[data-nuevo-ev]'); if(ne){ editarEvento(null, ne.dataset.nuevoEv); return; }
   const bu = e.target.closest('[data-buscar]'); if(bu){ buscarCerca(bu.dataset.buscar); return; }
   const nu = e.target.closest('[data-nuevo-en]'); if(nu){ editar(null, null, { enRuta:false, tipo:'camping', grupo:nu.dataset.nuevoEn }); return; }
   const h = e.target.closest('[data-grp]');
@@ -745,9 +771,99 @@ function pintarBC(){
   });
 }
 
+/* ---------- eventos con fecha y hora; el recordatorio lo da Google Calendar ---------- */
+const MESES = ['ene','feb','mar','abr','may','jun','jul','ago','sep','oct','nov','dic'];
+const paradaDe = ev => D.paradas.find(x => x.id === ev.grupo && x.enRuta) || null;
+const momento = ev => ev.fecha ? new Date(ev.fecha + 'T' + (ev.hora || '23:59') + ':00') : null;
+const ordenEv = (a, b) => ((momento(a) || 1e15) - (momento(b) || 1e15)) || a.nombre.localeCompare(b.nombre);
+const eventosDe = s => eventos().filter(e => e.grupo === s.id).sort(ordenEv);
+function proximoEvento(){ const ahora = Date.now(); return eventos().filter(e => !e.visitado && momento(e) && momento(e) >= ahora).sort(ordenEv)[0] || null; }
+function cuandoEv(ev){
+  const m = momento(ev); if(!m) return 'sin fecha';
+  const hoy = new Date(); hoy.setHours(0, 0, 0, 0);
+  const d = new Date(ev.fecha + 'T00:00:00'), dias = Math.round((d - hoy) / 864e5);
+  if(m < Date.now()) return ev.visitado ? 'hecho' : 'ya pasó';
+  return dias === 0 ? 'hoy' : dias === 1 ? 'mañana' : 'en ' + dias + ' días';
+}
+function calEv(ev){
+  if(!ev.fecha) return '<span class="ev-cal sin"><b>Fecha</b><span>¿?</span></span>';
+  const d = new Date(ev.fecha + 'T12:00:00');
+  return '<span class="ev-cal"><b>' + MESES[d.getMonth()] + '</b><span>' + d.getDate() + '</span></span>';
+}
+function filaEvento(ev){
+  const c = cuandoEv(ev), pronto = c === 'hoy' || c === 'mañana';
+  return '<div class="ev-fila"><button type="button" class="ev' + (ev.visitado ? ' hecho' : '') + '" data-ev="' + esc(ev.id) + '">' + calEv(ev) + '<span><span class="ev-t">' + esc(ev.nombre) + '</span><span class="ev-s' + (pronto && !ev.visitado ? ' pronto' : '') + '">' + esc([ev.hora, c].filter(Boolean).join(' · ')) + '</span></span></button>' +
+    (ev.fecha ? '<a class="lg-maps" href="' + esc(calUrl(ev)) + '" target="_blank" rel="noopener" aria-label="Agregar ' + esc(ev.nombre) + ' a Google Calendar"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="5" width="16" height="15" rx="2"/><path d="M4 10h16M9 3v4M15 3v4"/></svg>Calendario</a>' : '') + '</div>';
+}
+function calUrl(ev){
+  const p = paradaDe(ev), pad = n => String(n).padStart(2, '0');
+  const f = d => d.getFullYear() + pad(d.getMonth() + 1) + pad(d.getDate());
+  let dates;
+  if(ev.hora){
+    const a = new Date(ev.fecha + 'T' + ev.hora + ':00'), b = new Date(a.getTime() + (+ev.dur || 60) * 60000);
+    const t = d => f(d) + 'T' + pad(d.getHours()) + pad(d.getMinutes()) + '00';
+    dates = t(a) + '/' + t(b);
+  } else { const a = new Date(ev.fecha + 'T12:00:00'), b = new Date(a.getTime() + 864e5); dates = f(a) + '/' + f(b); }
+  const det = [ev.notas, ev.links.map(l => l.u).join('\n'), 'Desde Ruta Austral'].filter(Boolean).join('\n\n');
+  return 'https://calendar.google.com/calendar/render?action=TEMPLATE&text=' + encodeURIComponent(ev.nombre) + '&dates=' + dates + '&ctz=America%2FSantiago' +
+    '&details=' + encodeURIComponent(det) + (p ? '&location=' + encodeURIComponent(p.nombre + (conCoord(p) ? ' (' + p.lat + ',' + p.lng + ')' : '')) : '');
+}
+function verEvento(id){
+  const ev = D.paradas.find(x => x.id === id); if(!ev) return;
+  const p = paradaDe(ev), d = ev.fecha ? new Date(ev.fecha + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'long', day:'numeric', month:'long' }) : 'Sin fecha';
+  modal('<div class="modal-head"><div><div class="modal-kick">Evento' + (p ? ' · ' + esc(p.nombre) : '') + '</div><h2>' + esc(ev.nombre) + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<div class="hub-ks"><span class="chip ok">' + esc(d) + '</span>' + (ev.hora ? '<span class="chip ok">' + esc(ev.hora) + (ev.dur ? ' · ' + esc(ev.dur) + ' min' : '') + '</span>' : '') + '<span class="chip">' + esc(cuandoEv(ev)) + '</span></div>' +
+    '<h3>Notas</h3>' + (ev.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(ev.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas.</p>') +
+    (ev.links.length ? '<h3>Links</h3><div class="links-ver">' + ev.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
+    '<div class="acc">' + (ev.fecha ? '<a class="btn primary ancho" href="' + esc(calUrl(ev)) + '" target="_blank" rel="noopener">Agregar a Google Calendar (recordatorio)</a>' : '<p class="dim small ancho" style="margin:0">Ponle fecha para poder agregarlo al calendario.</p>') +
+    (p && conCoord(p) ? '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">Cómo llegar</a>' : '') + '<button class="btn" type="button" id="evComp">Compartir</button></div>' +
+    '<label class="check" style="margin-top:12px"><input type="checkbox" id="evHecho" ' + (ev.visitado ? 'checked' : '') + '> Listo</label>' +
+    '<p class="dim tiny" style="margin:10px 0 0">El aviso lo da Google Calendar: funciona con la app cerrada y sin señal. Al guardarlo, revisa que tenga la notificación que quieres (por ejemplo, 1 día antes).</p>' +
+    '<div class="modal-foot"><span></span><button class="btn" type="button" id="evEd">Editar</button></div>');
+  $('#evHecho').onchange = e => { ev.visitado = e.target.checked; tocar(ev); guardar(); refrescar(); };
+  $('#evEd').onclick = () => editarEvento(ev.id);
+  $('#evComp').onclick = async () => {
+    const txt = [ev.nombre, [ev.fecha ? new Date(ev.fecha + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'long', day:'numeric', month:'long' }) : '', ev.hora].filter(Boolean).join(' · '), p ? p.nombre : '', ev.notas].filter(Boolean).join('\n');
+    try{ if(navigator.share){ await navigator.share({ title:ev.nombre, text:txt + (ev.fecha ? '\n\nAgregar al calendario: ' + calUrl(ev) : '') }); return; } await navigator.clipboard.writeText(txt); toast('Copiado', 'ok'); }catch(e){}
+  };
+}
+function editarEvento(id, paradaId){
+  const orig = id ? D.paradas.find(x => x.id === id) : null;
+  const ev = orig ? JSON.parse(JSON.stringify(orig)) : nuevaParada({ evento:true, enRuta:false, tipo:'otro', grupo:paradaId || (siguiente() || {}).id || '', hora:'', dur:'' });
+  const r = D.paradas.filter(x => x.enRuta);
+  modal('<div class="modal-head"><h2>' + (orig ? 'Editar evento' : 'Nuevo evento') + '</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<form id="fEv" class="grid2">' +
+    '<label class="f span2">Qué es<input id="evNom" required value="' + esc(ev.nombre) + '" placeholder="Ej: Ferry Hornopirén → Caleta Gonzalo"></label>' +
+    '<label class="f span2">Parada<select id="evPar">' + r.map((x, i) => '<option value="' + esc(x.id) + '"' + (x.id === ev.grupo ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(x.nombre) + '</option>').join('') + '</select></label>' +
+    '<label class="f">Fecha<input id="evFecha" type="date" value="' + esc(ev.fecha) + '"></label>' +
+    '<label class="f">Hora<input id="evHora" type="time" value="' + esc(ev.hora) + '"></label>' +
+    '<label class="f span2">Duración (minutos, para el calendario)<input id="evDur" type="number" min="5" step="5" value="' + esc(ev.dur) + '" placeholder="60"></label>' +
+    '<label class="f span2">Notas<textarea id="evNotas" placeholder="Código de reserva, llegar 1 h antes, precio…">' + esc(ev.notas) + '</textarea></label>' +
+    '<label class="f span2">Link (opcional)<input id="evLink" value="' + esc(ev.links[0] ? ev.links[0].u : '') + '" placeholder="https://… reserva o naviera" inputmode="url"></label>' +
+    '</form>' +
+    '<div class="modal-foot">' + (orig ? '<button class="btn danger" type="button" id="evBorrar">Eliminar</button>' : '<span></span>') + '<div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="submit" form="fEv">Guardar</button></div></div>');
+  if(orig) $('#evBorrar').onclick = () => confirmar('Eliminar evento', '¿Eliminar "' + orig.nombre + '"? Si lo agregaste a Google Calendar, allá queda hasta que lo borres.', 'Eliminar', () => {
+    borrar(orig); guardar(); refrescar(); toast('Evento eliminado', '', { t:'Deshacer', fn:() => { tocar(orig); D.paradas.push(orig); ordenar(); guardar(); refrescar(); } });
+  });
+  $('#fEv').addEventListener('submit', e => {
+    e.preventDefault();
+    const nombre = $('#evNom').value.trim(); if(!nombre){ $('#evNom').focus(); return; }
+    const link = $('#evLink').value.trim();
+    Object.assign(ev, { nombre, grupo:$('#evPar').value, fecha:$('#evFecha').value, hora:$('#evHora').value, dur:$('#evDur').value, notas:$('#evNotas').value.trim(),
+      links:link ? [{ t:(ev.links[0] && ev.links[0].t) || 'Link', u:link }] : [] });
+    if(orig){ Object.assign(orig, ev); tocar(orig); } else { ev.pos = sigPos(); tocar(ev); D.paradas.push(ev); }
+    guardar(); cerrarModal(); refrescar();
+    const fin = orig || ev, p = paradaDe(fin);
+    if(fin.fecha) modal('<div class="modal-head"><h2>Evento guardado</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div><p style="margin-top:0">' + esc(fin.nombre) + (p ? ' quedó en ' + esc(p.nombre) : '') + '. Para que te avise, agrégalo a tu calendario:</p><a class="btn primary" style="width:100%" href="' + esc(calUrl(fin)) + '" target="_blank" rel="noopener">Agregar a Google Calendar</a><div class="modal-foot"><span></span><button class="btn" type="button" data-cerrar>Ahora no</button></div>');
+    else toast('Evento guardado' + (p ? ' en ' + p.nombre : ''), 'ok');
+    if(p) abiertos && abiertos.add(p.id);
+  });
+}
+
 /* ---------- ficha: de Ruta Austral hacia Maps, Waze o quien sea ---------- */
 function ver(id){
   const p = D.paradas.find(x => x.id === id); if(!p) return;
+  if(p.evento){ verEvento(id); return; }
   const r = rutaParadas(), n = r.indexOf(p) + 1, dg = grupoDe(p, r), ml = mapsLink(p);
   const cerca = p.enRuta ? lugares().filter(x => { const g = grupoDe(x, r); return g && g.s === p; }).length : 0;
   const kick = p.enRuta ? (n ? 'Parada ' + n + ' de ' + r.length : 'Parada sin ubicación') : TIPOS[p.tipo] + (dg ? ' · cerca de ' + dg.s.nombre + (dg.d != null ? ' (' + fmtKm(dg.d) + ')' : '') : ' · sin ubicación');
@@ -759,12 +875,14 @@ function ver(id){
     '<div class="acc">' +
       (ml ? '<a class="btn primary ancho" href="' + esc(ml) + '" target="_blank" rel="noopener">Abrir en Google Maps</a>' : '') +
       (conCoord(p) ? '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">Cómo llegar</a><a class="btn" href="' + esc(waze(p)) + '" target="_blank" rel="noopener">Waze</a>' : '') +
+      (p.enRuta ? '<button class="btn" type="button" id="vEvento">+ Evento</button>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vBuscar">Buscar cerca en Maps</button>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vCerca">' + (cerca ? cerca + (cerca === 1 ? ' lugar cerca' : ' lugares cerca') : 'Lugares cerca') + '</button>' : '') +
       '<button class="btn" type="button" id="vComp">Compartir</button>' +
     '</div>' +
     '<label class="check" style="margin-top:12px"><input type="checkbox" id="vVis" ' + (p.visitado ? 'checked' : '') + '> ' + (p.enRuta ? 'Ya pasé por aquí' : 'Ya fui') + '</label>' +
     '<div class="modal-foot"><span></span><button class="btn" type="button" id="vEditar">Editar</button></div>');
+  if($('#vEvento')) $('#vEvento').onclick = () => editarEvento(null, p.id);
   if($('#vBuscar')) $('#vBuscar').onclick = () => buscarCerca(p.id);
   if($('#vCerca')) $('#vCerca').onclick = () => { cerrarModal(); abrirGrupo(p.id); };
   $('#vComp').onclick = () => compartir(p);
@@ -790,6 +908,7 @@ function leerCoords(txt){
   return null;
 }
 function editar(id, centro, pre){
+  if(id){ const ev = D.paradas.find(x => x.id === id); if(ev && ev.evento){ editarEvento(id); return; } }
   const orig = id ? D.paradas.find(x => x.id === id) : null;
   const p = orig ? JSON.parse(JSON.stringify(orig)) : nuevaParada(pre);
   if(!orig && centro){ p.lat = +centro.lat.toFixed(6); p.lng = +centro.lng.toFixed(6); }
@@ -941,7 +1060,7 @@ $('#fileImport').onchange = async e => {
     if(/^\s*[{[]/.test(txt)){
       const j = JSON.parse(txt); const arr = Array.isArray(j) ? j : j.paradas;
       if(!Array.isArray(arr)) throw 0;
-      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
+      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), evento:!!p.evento, hora:String(p.hora || ''), dur:String(p.dur || ''), links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
     } else {
       const filas = parseCSV(txt); const h = filas.shift().map(x => x.trim().toLowerCase());
       const col = n => h.findIndex(x => n.some(y => x.startsWith(y)));
