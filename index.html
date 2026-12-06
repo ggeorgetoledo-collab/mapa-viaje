@@ -395,7 +395,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 35 · 6-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 36 · 6-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -1086,11 +1086,11 @@ function editarPresupuesto(){
    las compras quedan "por revisar" y solo pasan a Gastos cuando las incluyes. */
 const GM_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', GMTOK = 'ra_tok_gm', GMPEND = 'ra_gm_pend' + SUF, GMVISTO = 'ra_gm_vistos' + SUF;
 // Remitentes: bancos, tarjetas y billeteras de Chile; se suman los que agregues en "Bancos y remitentes"
-const REMITENTES = ['bancoestado', 'bancochile', '"banco de chile"', 'edwards', 'santander', 'bci', 'scotiabank', 'itau', 'falabella', 'cmr', 'ripley', 'security', 'bice', 'consorcio', 'internacional', 'hsbc', 'coopeuch', 'tenpo', 'mach', 'mercadopago', '"mercado pago"', 'lider', 'cencosud', 'banco', 'tarjeta'];
+const REMITENTES = ['bancoestado', 'bancochile', '"banco de chile"', 'edwards', 'santander', 'bci', 'scotiabank', 'itau', 'falabella', 'cmr', 'ripley', 'security', 'bice', 'consorcio', 'internacional', 'hsbc', 'coopeuch', 'tenpo', 'mach', 'mercadopago', '"mercado pago"', 'copec', '"copec pay"', 'lider', 'cencosud', 'banco', 'tarjeta'];
 const remitentesExtra = () => (leerOpt('ra_gm_extra') || '').split(',').map(x => x.trim()).filter(Boolean);
 function consultaBancos(){
   const de = REMITENTES.concat(remitentesExtra().map(x => /\s/.test(x) && !/^".*"$/.test(x) ? '"' + x + '"' : x)).join(' OR ');
-  return '(from:(' + de + ')) (subject:(compra OR cargo OR transaccion OR transacción OR comprobante OR pago OR pagaste OR transferencia OR notificacion OR notificación OR aviso OR movimiento OR "uso de tu tarjeta")) -subject:(oferta OR promocion OR promoción OR newsletter OR "estado de cuenta")';
+  return '(from:(' + de + ')) (subject:(compra OR cargo OR transaccion OR transacción OR comprobante OR boleta OR recibo OR pago OR pagaste OR transferencia OR notificacion OR notificación OR aviso OR movimiento OR "uso de tu tarjeta")) -subject:(oferta OR promocion OR promoción OR newsletter OR "estado de cuenta")';
 }
 const cabecera = (pl, n) => ((pl.headers || []).find(h => h.name.toLowerCase() === n) || {}).value || '';
 const gmTok = () => { try{ return JSON.parse(leerOpt(GMTOK)) || null; }catch(e){ return null; } };
@@ -1162,7 +1162,7 @@ function leerAvisoGeneral(txt, asunto, fechaCorreo){
   const pats = esTransf
     ? [/(?:destinatario|nombre del destinatario|a nombre de|para)\s*:?\s*([A-Za-zÁÉÍÓÚÑáéíóúñ][\wÁÉÍÓÚÑáéíóúñ .&'-]{2,50}?)(?=\s+(?:rut|banco|cuenta|tipo|monto|n[°º]|el d[ií]a|fecha|con)\b|[,.;]|\s{2})/i,
        /transferencia(?: de fondos)? (?:a|para) ([A-Za-zÁÉÍÓÚÑáéíóúñ][\wÁÉÍÓÚÑáéíóúñ .&'-]{2,50}?)(?=\s+(?:rut|banco|cuenta|por|el)\b|[,.;])/i]
-    : [/(?:comercio|establecimiento|lugar|descripci[oó]n|detalle)\s*:?\s*([A-Z0-9*][\w*ÁÉÍÓÚÑáéíóúñ .&'\/-]{2,60}?)(?=\s+(?:fecha|hora|monto|cuotas|tarjeta|n[°º]|el d[ií]a|con)\b|\s{2}|[;|]|$)/i,
+    : [/(?:comercio|establecimiento|estaci[oó]n|sucursal|tienda|lugar|descripci[oó]n|detalle)\s*:?\s*([A-Z0-9*][\w*ÁÉÍÓÚÑáéíóúñ .&'\/-]{2,60}?)(?=\s+(?:fecha|hora|monto|cuotas|tarjeta|n[°º]|el d[ií]a|con)\b|\s{2}|[;|]|$)/i,
        /\ben\s+([A-Z0-9*][A-Z0-9*ÁÉÍÓÚÑ .&'\/-]{2,60}?)(?=\s+(?:asociad|con (?:su|tu) tarjeta|el d[ií]a|a las|por|fecha|cuotas)\b|\s+el\s+\d|[,.;]|\s{2}|$)/,
        /(?:pagaste|pago de|pagado)\s+(?:CLP|\$)?\s*[\d.,]*\s+a\s+([A-Za-zÁÉÍÓÚÑáéíóúñ0-9][\w*ÁÉÍÓÚÑáéíóúñ .&'\/-]{2,50}?)(?=[,.;]|\s+(?:el|con|fecha)\b)/i,
        /\ben\s+([A-Za-z0-9*][\w*ÁÉÍÓÚÑáéíóúñ .&'\/-]{2,50}?)(?=\s+(?:asociad|con (?:su|tu) tarjeta|el d[ií]a|a las|fecha)\b|\s+el\s+\d|[,.;])/i];
@@ -1210,7 +1210,12 @@ async function revisarCorreos(silencioso){
           const de = cabecera(full.payload, 'from'), asunto = cabecera(full.payload, 'subject');
           const a = leerAviso(textoCorreo(full.payload), asunto, +full.internalDate || Date.now());
           if(!a){ raros++; marcarVisto([m.id]); continue; }
-          if(pend.some(x => x.monto === a.monto && x.fecha === a.fecha && x.comercio === a.comercio)){ marcarVisto([m.id]); continue; }
+          // Copec Pay: si el comercio no se pudo leer, se llama "Copec Pay"
+          if(/copec/i.test(de) && !/copec/i.test(a.comercio)) a.comercio = 'Copec Pay';
+          // El mismo cobro puede llegar dos veces (aviso del banco y comprobante de Copec Pay u otra app): mismo monto, mismo día y misma marca
+          const marca = c => (c.toLowerCase().match(/[a-záéíóúñ0-9]{3,}/) || [''])[0];
+          const dup = x => x.monto === a.monto && x.fecha === a.fecha && (x.comercio === a.comercio || marca(x.comercio) === marca(a.comercio));
+          if(pend.some(dup) || gastos().some(g => g.monto === a.monto && g.fecha === a.fecha && marca(g.nombre || '') === marca(a.comercio))){ marcarVisto([m.id]); continue; }
           const banco = (de.match(/^\s*"?([^"<]+?)"?\s*</) || [, de.replace(/@.*/, '')])[1].trim().slice(0, 40) || 'Banco';
           pend.push(Object.assign(a, { id:m.id, banco, cat:a.tipo === 'transferencia' ? adivinarCat(a.comercio + ' ' + asunto) : adivinarCat(a.comercio), grupo:paradaPorFecha(a.fecha) })); nuevos++;
         }
@@ -1235,7 +1240,7 @@ function pintarGm(){
     '<p class="dim small" style="margin:-4px 0 8px">' + (mail ? 'Avisos de cobro de tus bancos en ' + esc(mail) + '. ' : 'Lee los avisos de compra, cargo y transferencia de cualquier banco en tu Gmail. ') + 'Cada cobro lo incluyes o lo descartas tú; lo que incluyes queda como pagado por ' + esc(n1) + '.</p>' +
     (gmEstado.msg ? '<div class="note' + (/Falta|venció|no dio|Error|No se/.test(gmEstado.msg) ? ' warn' : '') + '">' + esc(gmEstado.msg) + '</div>' : '') +
     (pend.length ? '<button class="btn primary" type="button" id="gmTodas" style="width:100%;margin:4px 0 6px">Incluir todas (' + pend.length + ' · ' + clp(pend.reduce((a, x) => a + x.monto, 0)) + ')</button>' + pend.map(fila).join('') : '') +
-    '<details class="small" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Bancos y remitentes</summary><p class="dim" style="margin:6px 0">Ya reconoce BancoEstado, Banco de Chile, Santander, BCI, Scotiabank, Itaú, Falabella, Ripley, Security, BICE, Coopeuch, Tenpo, MACH, Mercado Pago y otros. Si tu banco no aparece, agrega una palabra de su correo de remitente (por ejemplo <code>avisos@mibanco.cl</code> o <code>mibanco</code>), separadas por coma:</p><div class="toolbar"><input id="gmExtra" value="' + esc(remitentesExtra().join(', ')) + '" placeholder="mibanco, notificaciones@otro.cl" style="flex:1 1 180px"><button class="btn sm" type="button" id="gmExtraOk">Guardar</button></div></details>' +
+    '<details class="small" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Bancos y remitentes</summary><p class="dim" style="margin:6px 0">Ya reconoce BancoEstado, Banco de Chile, Santander, BCI, Scotiabank, Itaú, Falabella, Ripley, Security, BICE, Coopeuch, Tenpo, MACH, Mercado Pago, Copec Pay y otros. Si tu banco no aparece, agrega una palabra de su correo de remitente (por ejemplo <code>avisos@mibanco.cl</code> o <code>mibanco</code>), separadas por coma:</p><div class="toolbar"><input id="gmExtra" value="' + esc(remitentesExtra().join(', ')) + '" placeholder="mibanco, notificaciones@otro.cl" style="flex:1 1 180px"><button class="btn sm" type="button" id="gmExtraOk">Guardar</button></div></details>' +
     '<details class="small" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Cómo activarlo (una vez)</summary><ol style="padding-left:20px;margin:6px 0 0">' +
     '<li>En console.cloud.google.com, en el proyecto de Gestión Sindical, entra a <i>APIs y servicios → Biblioteca</i> y habilita <b>Gmail API</b>.</li>' +
     '<li>En <i>Pantalla de consentimiento de OAuth → Permisos</i>, agrega <code>gmail.readonly</code>, y en <i>Usuarios de prueba</i> agrega el correo donde te llegan los avisos.</li>' +
