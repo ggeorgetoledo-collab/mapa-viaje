@@ -354,7 +354,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 29 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 30 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -1478,10 +1478,15 @@ async function cargarMiembros(){
   if(vista === 'grupo') pintarGrupo(true);
 }
 async function invitar(email){
-  const msg = 'Te invito al viaje "' + (G.nombre || 'Ruta Austral') + '". Ábrelo en la app con este link: ' + linkInvitacion();
+  const msg = textoInvitacion();
   await gfetch(DRV + '/' + G.fileId + '/permissions?sendNotificationEmail=true&supportsAllDrives=true&emailMessage=' + encodeURIComponent(msg), { method:'POST', headers:{ 'Content-Type':'application/json' }, body:JSON.stringify({ type:'user', role:'writer', emailAddress:email }) });
 }
 async function quitarMiembro(pid){ await gfetch(DRV + '/' + G.fileId + '/permissions/' + pid + '?supportsAllDrives=true', { method:'DELETE' }); }
+const APK_URL = 'https://github.com/ggeorgetoledo-collab/mapa-viaje/releases/latest/download/RutaAustral.apk';
+const textoInvitacion = () => 'Te invito al viaje "' + (G.nombre || 'Ruta Austral') + '" en Ruta Austral.\n\n' +
+  '1. Descarga la app para Android e instálala:\n' + APK_URL + '\n\n' +
+  '2. Después abre este link para unirte al grupo (entra con tu cuenta de Google):\n' + linkInvitacion() + '\n\n' +
+  'En iPhone o computador puedes usarla directo desde el link del paso 2.';
 const linkInvitacion = () => location.origin + location.pathname.replace(/index\.html$/, '') + '#unir-' + G.fileId;
 
 function pintarGrupo(sinRecargar){
@@ -1508,7 +1513,7 @@ function pintarGrupo(sinRecargar){
     '<div class="card"><div class="card-head"><h2>Integrantes</h2>' + (tokOk() ? '' : '<button class="btn sm" type="button" id="gVerM">Ver integrantes</button>') + '</div><div id="gMiembros">' +
     (miembros ? miembros.map(m => '<div class="miembro"><span class="av">' + esc((m.displayName || m.emailAddress || '?').charAt(0)) + '</span><div style="flex:1"><div style="font-weight:700">' + esc(m.displayName || m.emailAddress) + (m.emailAddress && m.emailAddress.toLowerCase() === G.email ? ' (tú)' : '') + '</div><div class="dim tiny">' + esc(m.emailAddress || '') + ' · ' + (m.role === 'owner' ? 'creó el viaje' : m.role === 'writer' ? 'puede editar' : 'solo ver') + '</div></div>' + (G.dueno && m.role !== 'owner' ? '<button class="btn sm danger" type="button" data-quitar="' + esc(m.id) + '" data-n="' + esc(m.displayName || m.emailAddress) + '">Quitar</button>' : '') + '</div>').join('') : '<p class="dim small" style="margin:0">' + (tokOk() ? 'Cargando…' : 'Conéctate a Google para ver quiénes están en el grupo.') + '</p>') +
     '</div><h3>Invitar</h3><form id="gInv" class="toolbar"><input id="gMail" type="email" placeholder="correo@gmail.com" aria-label="Correo a invitar" style="flex:1 1 200px" required><button class="btn primary" type="submit">Invitar</button></form>' +
-    '<p class="dim tiny" style="margin:0">Le llega un correo de Google Drive con el link para unirse. También puedes mandarle el link tú:</p><div class="btn-row" style="margin-top:8px"><button class="btn sm" type="button" id="gCopiar">Copiar link de invitación</button>' + (G.link ? '<a class="btn sm" href="' + esc(G.link) + '" target="_blank" rel="noopener">Ver archivo en Drive</a>' : '') + '</div></div>' +
+    '<p class="dim tiny" style="margin:0">Le llega un correo de Google Drive con el link de descarga de la app y el de invitación. También puedes mandárselos tú por WhatsApp:</p><div class="btn-row" style="margin-top:8px"><button class="btn sm" type="button" id="gCopiar">Compartir invitación</button>' + (G.link ? '<a class="btn sm" href="' + esc(G.link) + '" target="_blank" rel="noopener">Ver archivo en Drive</a>' : '') + '</div></div>' +
     '<div class="card"><h2>Salir del grupo</h2><p class="dim small" style="margin-top:0">Este teléfono deja de sincronizar; tus paradas quedan aquí. ' + (G.dueno ? 'El archivo sigue en tu Drive: para borrar el grupo para todos, elimínalo desde Drive.' : 'Para dejar de ver el viaje en Drive, pide que te quiten del grupo.') + '</p><button class="btn danger" type="button" id="gSalir">Salir del grupo en este teléfono</button></div>';
   $('#gSync').onclick = async () => { await cargarGIS().catch(() => {}); await sincronizar({ interactivo:true }); cargarMiembros(); };
   if($('#gVerM')) $('#gVerM').onclick = async () => { try{ await cargarGIS(); await entrar(); cargarMiembros(); sincronizar({ silencioso:true }); }catch(err){ toast(err.message, 'bad'); } };
@@ -1516,7 +1521,11 @@ function pintarGrupo(sinRecargar){
     ev.preventDefault(); const m = $('#gMail').value.trim().toLowerCase(); if(!m) return;
     try{ if(!tokOk()){ await cargarGIS(); await entrar(); } await invitar(m); toast('Invitación enviada a ' + m, 'ok'); $('#gMail').value = ''; cargarMiembros(); }catch(err){ toast(err.message, 'bad'); }
   });
-  $('#gCopiar').onclick = async () => { try{ await navigator.clipboard.writeText(linkInvitacion()); toast('Link copiado: envíalo por WhatsApp o correo', 'ok'); }catch(e){ modal('<div class="modal-head"><h2>Link de invitación</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div><input readonly value="' + esc(linkInvitacion()) + '" onfocus="this.select()">'); } };
+  $('#gCopiar').onclick = async () => {
+    const txt = textoInvitacion();
+    try{ if(navigator.share){ await navigator.share({ title:'Invitación a Ruta Austral', text:txt }); return; } await navigator.clipboard.writeText(txt); toast('Invitación copiada: pégala en WhatsApp o correo', 'ok'); }
+    catch(e){ if(e && e.name === 'AbortError') return; modal('<div class="modal-head"><h2>Invitación</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div><textarea readonly style="min-height:220px" onfocus="this.select()">' + esc(txt) + '</textarea>'); }
+  };
   box.querySelectorAll('[data-quitar]').forEach(b => b.onclick = () => confirmar('Quitar del grupo', '¿Quitar a ' + b.dataset.n + '? Dejará de ver y editar el viaje.', 'Quitar', async () => { try{ await quitarMiembro(b.dataset.quitar); toast('Quitado del grupo', 'ok'); cargarMiembros(); }catch(err){ toast(err.message, 'bad'); } }));
   $('#gSalir').onclick = () => confirmar('Salir del grupo', 'Este teléfono dejará de sincronizar el viaje "' + (G.nombre || '') + '". Tus paradas quedan guardadas aquí.', 'Salir', () => { G = { email:G.email }; guardarG(); sync = { st:'', at:0, corriendo:false, sucio:false, miembros:null }; pintarChip(); pintarGrupo(); });
   if(!sinRecargar && tokOk()) cargarMiembros();
