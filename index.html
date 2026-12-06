@@ -286,6 +286,26 @@ textarea{ min-height:100px; resize:vertical; }
 .gm-sel select{ width:auto; flex:1 1 140px; padding:6px 8px; font-size:.9rem; }
 .gm-acc{ display:flex; gap:6px; margin-top:8px; }
 .gm-acc .btn{ flex:1; }
+.st-fechas{ display:inline-block; margin:2px 0 1px; padding:4px 10px; border:1px solid var(--border); border-radius:999px; background:var(--card); color:var(--primary-dark); font:inherit; font-size:.84rem; font-weight:700; cursor:pointer; text-align:left; }
+.st-fechas.vacia{ border-style:dashed; color:var(--dim); }
+.st-fechas:active{ background:var(--bg); }
+.cal-res{ display:flex; gap:8px; margin-bottom:12px; }
+.cal-res div{ flex:1; border:2px solid var(--border); border-radius:10px; padding:8px 10px; }
+.cal-res div.act{ border-color:var(--senal); }
+.cal-res small{ display:block; font-size:.76rem; font-weight:700; color:var(--dim); }
+.cal-res b{ font-size:1rem; }
+.cal-nav{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
+.cal-nav b{ font-size:1.05rem; text-transform:capitalize; }
+.cal-nav button{ width:44px; height:44px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-size:1.2rem; cursor:pointer; }
+.cal{ display:grid; grid-template-columns:repeat(7, 1fr); gap:2px 0; }
+.cal .dow{ text-align:center; font-size:.74rem; font-weight:700; color:var(--dim); padding:4px 0; }
+.cal button{ height:44px; border:none; background:none; font:inherit; font-weight:700; color:var(--text); cursor:pointer; position:relative; }
+.cal button.otro{ background:repeating-linear-gradient(135deg, var(--bg), var(--bg) 4px, transparent 4px, transparent 8px); color:var(--dim); }
+.cal button.hoy{ text-decoration:underline; text-underline-offset:4px; }
+.cal button.entre{ background:var(--baker-claro); }
+.cal button.ini, .cal button.fin{ background:var(--senal); color:#fff; }
+.cal button.ini{ border-radius:22px 0 0 22px; } .cal button.fin{ border-radius:0 22px 22px 0; } .cal button.ini.fin{ border-radius:22px; }
+.cal-leyenda{ font-size:.78rem; color:var(--dim); margin-top:8px; }
 .tabs3{ display:flex; width:100%; } .tabs3 button{ flex:1; padding:9px 6px; font-size:.92rem; }
 .dia{ position:relative; padding-left:52px; padding-bottom:16px; }
 .dia::before{ content:''; position:absolute; left:18px; top:0; bottom:0; width:4px; background:var(--baker); }
@@ -395,7 +415,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 37 · 6-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 38 · 6-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -665,14 +685,14 @@ function pintarLista(){
     if(!p.enRuta) return '';
     const n = r.indexOf(p) + 1, cerca = L.filter(x => { const g = grupoDe(x, r); return g && g.s === p; }).length;
     const ben = avisoBencina(p);
-    const sub = [rangoParada(p), cerca ? cerca + (cerca === 1 ? ' lugar' : ' lugares') : '', conCoord(p) ? '' : 'sin ubicación: no forma grupo'].filter(Boolean).join(' · ') + (ben ? '\n' + ben.txt : '');
+    const sub = [cerca ? cerca + (cerca === 1 ? ' lugar' : ' lugares') : '', conCoord(p) ? '' : 'sin ubicación: no forma grupo'].filter(Boolean).join(' · ') + (ben ? (cerca || !conCoord(p) ? '\n' : '') + ben.txt : '');
     return '<div class="st"><div class="st-n' + (p.visitado ? ' vis' : '') + '">' + (n || '•') + '</div>' +
-      '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + '</div><div class="st-s">' + esc(sub || 'Parada') + '</div></div>' + btnMaps(p, 'st-maps') +
+      '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + '</div><button type="button" class="st-fechas' + (p.fecha ? '' : ' vacia') + '" data-fechas="' + p.id + '">📅 ' + esc(rangoParada(p) || 'Poner llegada y partida') + '</button>' + (sub ? '<div class="st-s">' + esc(sub) + '</div>' : '') + '</div>' + btnMaps(p, 'st-maps') +
       '<button type="button" class="asa" data-drag="' + i + '" aria-label="Mover ' + esc(p.nombre || 'parada') + ': arrastra, o usa las flechas del teclado"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button></div>';
   }).join('');
   $('#lista').innerHTML = filas || '<div class="empty">Aún no hay paradas. Toca “+ Parada”.</div>';
 }
-$('#lista').addEventListener('click', e => { const v = e.target.closest('[data-ver]'); if(v) ver(v.dataset.ver); });
+$('#lista').addEventListener('click', e => { const fe = e.target.closest('[data-fechas]'); if(fe){ elegirFechas(fe.dataset.fechas); return; } const v = e.target.closest('[data-ver]'); if(v) ver(v.dataset.ver); });
 (function(){
   const lista = $('#lista'); let A = null;
   function mover(i, j){ normalizarPos(); const a = D.paradas; const [x] = a.splice(i, 1); a.splice(j, 0, x); a.forEach((q, k) => { if(q.pos !== k){ q.pos = k; tocar(q); } }); ordenar(); guardar(); pintarLista(); }
@@ -1373,6 +1393,7 @@ function pintarItin(){
       return '<div class="dia' + (d.f === hoy ? ' hoy' : d.f < hoy ? ' pasado' : '') + '"><div class="dia-n"><small>DÍA</small>' + d.n + '</div>' +
         '<div class="dia-f">' + esc(new Date(d.f + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'long', day:'numeric', month:'long' })) + (d.f === hoy ? ' · hoy' : '') + '</div>' +
         '<div class="dia-t">' + esc(d.titulo) + '</div>' +
+        (d.titulo === 'Sin planificar' ? '<div class="dim small">Asígnale este día a una parada tocando su 📅 en Paradas.</div>' : '') +
         '<div class="dia-c">' +
           (d.km ? '<div>🚗 ~' + Math.round(d.km / 1000) + ' km · ~' + fmtH(d.km / 1000 / 50) + ' de manejo (aprox., ripio incluido)</div>' : '') +
           (cd ? '<div>' + WMO(cd.c) + ' ' + Math.round(cd.max) + '° / ' + Math.round(cd.min) + '° · lluvia ' + (cd.ll == null ? '–' : cd.ll) + '% · viento ' + Math.round(cd.v) + ' km/h</div>' : '') +
@@ -1444,6 +1465,53 @@ function pintarMapasOff(){
     (tramos.length ? '<div class="tramos">' + tramos.map(t => '<a class="btn" href="https://www.google.com/maps/@' + t.lat.toFixed(4) + ',' + t.lng.toFixed(4) + ',' + z(t.d) + 'z" target="_blank" rel="noopener"><span>' + esc(t.a.nombre + ' → ' + t.b.nombre) + '</span><span class="dim small">~' + Math.round(t.d * KM_RUTA / 1000) + ' km</span></a>').join('') + '</div>' : '<p class="dim small">Agrega paradas con ubicación para ver los tramos.</p>');
 }
 
+/* ---------- elegir llegada y partida en un solo calendario ---------- */
+function elegirFechas(id, volverFicha){
+  const p = D.paradas.find(x => x.id === id); if(!p) return;
+  const r = D.paradas.filter(x => x.enRuta), i = r.indexOf(p), prev = r.slice(0, i).reverse().find(x => x.fecha);
+  const C = { a:p.fecha || '', b:salidaDe(p) || '', paso:p.fecha ? 'b' : 'a' };
+  const base = C.a || (prev ? salidaDe(prev) || prev.fecha : '') || hoyISO();
+  C.mes = base.slice(0, 7);
+  if(!C.a && prev && salidaDe(prev)){ C.a = salidaDe(prev); C.paso = 'b'; } // sugiere llegar el día que se sale de la parada anterior
+  const ocupado = f => r.some(x => x !== p && x.fecha && f >= x.fecha && f < (salidaDe(x) || x.fecha) );
+  const larga = f => new Date(f + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'short', day:'numeric', month:'short' });
+  function pintar(){
+    const [y, m] = C.mes.split('-').map(Number), d1 = new Date(y, m - 1, 1), dias = new Date(y, m, 0).getDate(), off = (d1.getDay() + 6) % 7, hoy = hoyISO();
+    let celdas = ['lu', 'ma', 'mi', 'ju', 'vi', 'sá', 'do'].map(x => '<div class="dow">' + x + '</div>').join('') + '<span></span>'.repeat(off);
+    for(let d = 1; d <= dias; d++){
+      const f = C.mes + '-' + String(d).padStart(2, '0'), b = C.b || C.a;
+      const cls = [f === C.a ? 'ini' : '', f === b && C.a ? 'fin' : '', C.a && f > C.a && f < b ? 'entre' : '', f === hoy ? 'hoy' : '', ocupado(f) && !(f >= C.a && f <= b) ? 'otro' : ''].filter(Boolean).join(' ');
+      celdas += '<button type="button" class="' + cls + '" data-f="' + f + '" aria-label="' + esc(larga(f)) + '">' + d + '</button>';
+    }
+    const n = C.a && C.b ? difDias(C.a, C.b) : 0;
+    modal('<div class="modal-head"><div><div class="modal-kick">Fechas de la parada</div><h2>' + esc(p.nombre) + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+      '<div class="cal-res"><div class="' + (C.paso === 'a' ? 'act' : '') + '"><small>Llegada</small><b>' + (C.a ? esc(larga(C.a)) : '—') + '</b></div><div class="' + (C.paso === 'b' ? 'act' : '') + '"><small>Partida</small><b>' + (C.b ? esc(larga(C.b)) : '—') + '</b></div></div>' +
+      '<p class="dim small" style="margin:-4px 0 8px">' + (C.paso === 'a' ? 'Toca el día de llegada.' : 'Ahora toca el día de partida (el mismo día si es de paso).') + (C.a && C.b ? ' <b style="color:var(--text)">' + (n ? n + (n === 1 ? ' noche' : ' noches') : 'De paso') + '</b>' : '') + '</p>' +
+      '<div class="cal-nav"><button type="button" id="calP" aria-label="Mes anterior">‹</button><b>' + esc(d1.toLocaleDateString('es-CL', { month:'long', year:'numeric' })) + '</b><button type="button" id="calN" aria-label="Mes siguiente">›</button></div>' +
+      '<div class="cal">' + celdas + '</div>' +
+      '<div class="cal-leyenda">Los días rayados ya son de otras paradas.</div>' +
+      '<div class="modal-foot"><button class="btn sm" type="button" id="calX">Quitar fechas</button><div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="button" id="calOk"' + (C.a ? '' : ' disabled') + '>Guardar</button></div></div>');
+    $('#calP').onclick = () => { const d = new Date(y, m - 2, 1); C.mes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); pintar(); };
+    $('#calN').onclick = () => { const d = new Date(y, m, 1); C.mes = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'); pintar(); };
+    document.querySelectorAll('.cal [data-f]').forEach(btn => btn.onclick = () => {
+      const f = btn.dataset.f;
+      if(C.paso === 'a' || f < C.a){ C.a = f; C.b = ''; C.paso = 'b'; }
+      else { C.b = f; C.paso = 'a'; }
+      pintar();
+    });
+    $('#calX').onclick = () => { p.fecha = ''; p.salida = ''; p.noches = ''; tocar(p); guardar(); cerrarModal(); refrescar(); toast('Fechas quitadas de ' + p.nombre); };
+    $('#calOk').onclick = () => {
+      const b = C.b || C.a;
+      p.fecha = C.a; p.salida = b; p.noches = String(difDias(C.a, b)); tocar(p); guardar(); cerrarModal(); refrescar();
+      // ofrecer la parada siguiente sin fechas, para encadenar
+      const sig2 = r.slice(i + 1).find(x => !x.fecha);
+      toast(p.nombre + ': ' + rangoParada(p), 'ok', sig2 ? { t:'Siguiente: ' + sig2.nombre, fn:() => elegirFechas(sig2.id) } : undefined);
+      if(volverFicha) ver(p.id);
+    };
+  }
+  pintar();
+}
+
 /* ---------- ficha: de Ruta Austral hacia Maps, Waze o quien sea ---------- */
 function ver(id){
   const p = D.paradas.find(x => x.id === id); if(!p) return;
@@ -1452,7 +1520,8 @@ function ver(id){
   const cerca = p.enRuta ? lugares().filter(x => { const g = grupoDe(x, r); return g && g.s === p; }).length : 0;
   const kick = p.enRuta ? (n ? 'Parada ' + n + ' de ' + r.length : 'Parada sin ubicación') : TIPOS[p.tipo] + (dg ? ' · cerca de ' + dg.s.nombre + (dg.d != null ? ' (' + fmtKm(dg.d) + ')' : '') : ' · sin ubicación');
   modal('<div class="modal-head"><div><div class="modal-kick">' + esc(kick) + '</div><h2>' + esc(p.nombre || 'Sin nombre') + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
-    '<div class="hub-ks">' + [p.enRuta ? rangoParada(p) : fmtFecha(p.fecha), p.costo ? '$' + Number(p.costo).toLocaleString('es-CL') : ''].filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+    (p.enRuta ? '<button type="button" class="st-fechas' + (p.fecha ? '' : ' vacia') + '" id="vFechas" style="margin:0 0 8px">📅 ' + esc(rangoParada(p) || 'Poner llegada y partida') + '</button>' : '') +
+    '<div class="hub-ks">' + [p.enRuta ? '' : fmtFecha(p.fecha), p.costo ? '$' + Number(p.costo).toLocaleString('es-CL') : ''].filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
     (p.camping ? '<h3>Camping / alojamiento</h3><p style="margin:0">' + esc(p.camping) + '</p>' : '') +
     '<h3>Notas</h3>' + (p.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(p.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas todavía.</p>') +
     (p.links.length ? '<h3>Links</h3><div class="links-ver">' + p.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
@@ -1475,6 +1544,7 @@ function ver(id){
   if($('#vCerca')) $('#vCerca').onclick = () => { cerrarModal(); abrirGrupo(p.id); };
   $('#vComp').onclick = () => compartir(p);
   $('#vVis').onchange = e => { p.visitado = e.target.checked; tocar(p); guardar(); refrescar(); };
+  if($('#vFechas')) $('#vFechas').onclick = () => elegirFechas(p.id, true);
   if($('#vFav')) $('#vFav').onchange = e => { p.fav = e.target.checked; tocar(p); guardar(); refrescar(); };
   $('#vEditar').onclick = () => editar(p.id);
   if($('#vClima')) climaDe(p).then(c => { const el = $('#vClima'); if(el) el.innerHTML = c ? htmlClima(c) : '<span class="dim small">Sin pronóstico (necesita señal).</span>'; });
