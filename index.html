@@ -51,6 +51,17 @@ a{ color:var(--primary-dark); }
 .brand{ display:flex; align-items:center; gap:9px; font-weight:800; font-size:1.08rem; }
 .brand-ico{ width:32px; height:32px; border-radius:6px; background:var(--senal); box-shadow:inset 0 0 0 2px var(--senal), inset 0 0 0 3.5px #fff; display:flex; align-items:center; justify-content:center; flex:none; }
 .brand-ico svg{ width:20px; height:20px; }
+.viaje-btn{ background:none; border:none; padding:4px 6px 4px 0; margin-left:-2px; border-radius:10px; color:var(--text); font:inherit; cursor:pointer; text-align:left; }
+.viaje-btn:active{ background:var(--card); }
+.viaje-tx{ display:flex; flex-direction:column; line-height:1.15; min-width:0; }
+.viaje-app{ font-size:.74rem; font-weight:700; color:var(--dim); }
+.viaje-n{ font-weight:800; font-size:1.08rem; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:52vw; }
+.viaje-flecha{ width:18px; height:18px; flex:none; stroke:var(--dim); fill:none; stroke-width:2.6; stroke-linecap:round; stroke-linejoin:round; }
+.vj{ display:flex; align-items:center; gap:12px; width:100%; padding:12px 4px; border:none; border-bottom:1px solid var(--border); background:none; text-align:left; font:inherit; color:var(--text); cursor:pointer; }
+.vj:last-child{ border-bottom:none; }
+.vj-dot{ width:22px; height:22px; flex:none; border-radius:50%; border:2.5px solid var(--border); }
+.vj.on .vj-dot{ border:7px solid var(--senal); }
+.vj .tx{ flex:1; } .vj b{ display:block; } .vj small{ color:var(--dim); }
 .brand-img{ width:40px; height:40px; flex:none; margin:-4px 0; }
 .gps-chip{ border:1px solid var(--border); background:var(--card); color:var(--dim); border-radius:999px; padding:5px 11px; font-size:.82rem; font-weight:700; cursor:pointer; white-space:nowrap; }
 .gps-chip.ok{ color:var(--ok); background:var(--ok-bg); border-color:transparent; } .gps-chip.busy{ color:var(--warn); background:var(--warn-bg); border-color:transparent; } .gps-chip.bad{ color:var(--bad); background:var(--bad-bg); border-color:transparent; }
@@ -282,7 +293,7 @@ textarea{ min-height:100px; resize:vertical; }
 <body>
 <header class="topbar">
   <div class="topbar-in">
-    <div class="brand"><img class="brand-img" src="icon-192.png" width="40" height="40" alt=""><span>Ruta Austral</span></div>
+    <button type="button" class="brand viaje-btn" id="viajeBtn" aria-label="Cambiar de viaje"><img class="brand-img" src="icon-192.png" width="40" height="40" alt=""><span class="viaje-tx"><span class="viaje-app">Ruta Austral</span><span class="viaje-n" id="viajeN"></span></span><svg class="viaje-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg></button>
     <button class="gps-chip hidden" id="syncChip" type="button" data-go="grupo">☁</button>
   </div>
 </header>
@@ -334,6 +345,7 @@ textarea{ min-height:100px; resize:vertical; }
 <section id="v-mas" class="hidden">
   <main>
     <div class="menu">
+      <button type="button" id="mViajes"><span><b>Mis viajes</b><span>Cambiar de viaje, crear uno nuevo o renombrarlo</span></span></button>
       <button type="button" data-go="grupo"><span><b>Grupo de viaje</b><span>Sincronizado en Google Drive con quien viaja contigo</span></span></button>
     </div>
     <div class="card">
@@ -354,7 +366,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 31 · 6-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 32 · 6-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -378,7 +390,29 @@ textarea{ min-height:100px; resize:vertical; }
 <script>
 {
 
-const KEY = 'ra_datos';
+/* ---------- viajes: cada uno guarda sus datos aparte en el teléfono (el primero usa las claves de siempre) ---------- */
+const VKEY = 'ra_viajes';
+const sufijo = id => id === 'principal' ? '' : '_' + id;
+let V = null; try{ V = JSON.parse(localStorage.getItem(VKEY)); }catch(e){}
+if(!V || !Array.isArray(V.lista) || !V.lista.length){
+  let nom = 'Carretera Austral'; try{ const g = JSON.parse(localStorage.getItem('ra_grupo')); if(g && g.nombre) nom = g.nombre; }catch(e){}
+  V = { actual:'principal', lista:[{ id:'principal', nombre:nom }] };
+}
+if(!V.lista.some(v => v.id === V.actual)) V.actual = V.lista[0].id;
+// Un link de invitación abre el viaje que ya tiene ese grupo; si no, uno nuevo (para no mezclar con el viaje abierto)
+(function(){
+  const m = location.hash.match(/^#unir-([\w-]{15,})$/); if(!m) return;
+  const grupoDe = id => { try{ return JSON.parse(localStorage.getItem('ra_grupo' + sufijo(id))) || {}; }catch(e){ return {}; } };
+  const ya = V.lista.find(v => grupoDe(v.id).fileId === m[1]);
+  if(ya){ V.actual = ya.id; return; }
+  const cur = grupoDe(V.actual);
+  let datos = null; try{ datos = JSON.parse(localStorage.getItem('ra_datos' + sufijo(V.actual))); }catch(e){}
+  if(cur.fileId || (datos && datos.paradas && datos.paradas.some(p => p.u))){ const id = 'v' + Date.now().toString(36); V.lista.push({ id, nombre:'Viaje compartido' }); V.actual = id; }
+})();
+try{ localStorage.setItem(VKEY, JSON.stringify(V)); }catch(e){}
+const SUF = sufijo(V.actual);
+const viajeActual = () => V.lista.find(v => v.id === V.actual);
+const KEY = 'ra_datos' + SUF;
 const TIPOS = { parada:'Parada', camping:'Camping', atractivo:'Atractivo', ferry:'Ferry', combustible:'Combustible', comida:'Comida', otro:'Otro' };
 const LETRA = { camping:'⛺', atractivo:'★', ferry:'⛴', combustible:'⛽', comida:'🍴', otro:'•', parada:'•' };
 const ORDEN_TIPOS = ['camping', 'combustible', 'comida', 'atractivo', 'ferry', 'otro'];
@@ -417,7 +451,7 @@ function nuevaParada(o){ return Object.assign({ id:uid(), nombre:'', lat:null, l
 function semilla(){ return { v:2, borradas:{}, paradas: SEMILLA.map((s, i) => nuevaParada({ nombre:s[0], lat:s[1], lng:s[2], notas:s[3], pos:i, u:0 })) }; }
 let D;
 try{ D = JSON.parse(localStorage.getItem(KEY)); }catch(e){ D = null; }
-if(!D || !Array.isArray(D.paradas)) D = semilla();
+if(!D || !Array.isArray(D.paradas)) D = SUF ? { v:2, borradas:{}, paradas:[] } : semilla();
 D.borradas = D.borradas || {};
 D.paradas.forEach((p, i) => { if(p.pos == null) p.pos = i; if(p.u == null) p.u = 0; if(!Array.isArray(p.links)) p.links = []; });
 const tocar = p => { p.u = Date.now(); delete D.borradas[p.id]; };
@@ -505,8 +539,8 @@ function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'ruta'
 
 /* ---------- catálogo ---------- */
 let tipoF = 'todo';
-let abiertos = null; try{ const a = JSON.parse(leerOpt('ra_abiertos')); if(Array.isArray(a)) abiertos = new Set(a); }catch(e){}
-const guardarAbiertos = () => escribirOpt('ra_abiertos', JSON.stringify([...abiertos]));
+let abiertos = null; try{ const a = JSON.parse(leerOpt('ra_abiertos' + SUF)); if(Array.isArray(a)) abiertos = new Set(a); }catch(e){}
+const guardarAbiertos = () => escribirOpt('ra_abiertos' + SUF, JSON.stringify([...abiertos]));
 const siguiente = () => rutaParadas().find(p => !p.visitado) || null;
 function abrirGrupo(id){
   if(!abiertos) abiertos = new Set();
@@ -1006,7 +1040,7 @@ function editarPresupuesto(){
 /* ---------- compras desde Gmail (avisos de BancoEstado) ----------
    Permiso aparte del de Drive: solo lectura de Gmail, con la cuenta que elijas. Los correos se leen en el teléfono;
    las compras quedan "por revisar" y solo pasan a Gastos cuando las incluyes. */
-const GM_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', GMTOK = 'ra_tok_gm', GMPEND = 'ra_gm_pend', GMVISTO = 'ra_gm_vistos';
+const GM_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', GMTOK = 'ra_tok_gm', GMPEND = 'ra_gm_pend' + SUF, GMVISTO = 'ra_gm_vistos' + SUF;
 const BANCOS = [{ n:'BancoEstado', q:'from:notificaciones@correo.bancoestado.cl' }];
 const gmTok = () => { try{ return JSON.parse(leerOpt(GMTOK)) || null; }catch(e){ return null; } };
 const gmOk = () => { const t = gmTok(); return !!(t && t.a && Date.now() < t.e - 60000); };
@@ -1014,7 +1048,7 @@ const gmPend = () => { try{ return JSON.parse(leerOpt(GMPEND)) || []; }catch(e){
 const gmVistos = () => { try{ return new Set(JSON.parse(leerOpt(GMVISTO)) || []); }catch(e){ return new Set(); } };
 const guardarPend = a => escribirOpt(GMPEND, JSON.stringify(a));
 const marcarVisto = ids => { const v = gmVistos(); ids.forEach(i => v.add(i)); escribirOpt(GMVISTO, JSON.stringify([...v].slice(-2000))); };
-let gmEstado = { corriendo:false, msg:'', at:+(leerOpt('ra_gm_at') || 0) };
+let gmEstado = { corriendo:false, msg:'', at:+(leerOpt('ra_gm_at' + SUF) || 0) };
 function entrarGmail(){
   if(!(window.google && google.accounts && google.accounts.oauth2)){ cargarGIS().catch(() => {}); return Promise.reject(new Error('Cargando Google… toca de nuevo en 2 segundos.')); }
   const mail = leerOpt('ra_gm_email');
@@ -1088,7 +1122,7 @@ async function revisarCorreos(silencioso){
       } while(token && vueltas < 5);
     }
     pend.sort((x, y) => (y.fecha + y.hora).localeCompare(x.fecha + x.hora)); guardarPend(pend);
-    gmEstado.at = Date.now(); escribirOpt('ra_gm_at', String(gmEstado.at));
+    gmEstado.at = Date.now(); escribirOpt('ra_gm_at' + SUF, String(gmEstado.at));
     gmEstado.msg = nuevos ? nuevos + (nuevos === 1 ? ' compra nueva por revisar' : ' compras nuevas por revisar') : (silencioso ? '' : 'No hay compras nuevas desde el ' + new Date(desde + 'T12:00:00').toLocaleDateString('es-CL') + '.');
     if(raros) gmEstado.msg += (gmEstado.msg ? ' ' : '') + raros + ' aviso(s) del banco no eran compras o no los pude leer.';
   }catch(e){ gmEstado.msg = e.message; }
@@ -1377,7 +1411,7 @@ $('#btnReset').onclick = () => confirmar('Volver a la ruta original', 'Se borran
    y los borrados quedan anotados para que no "revivan". Usa el mismo acceso de Google que Gestión Sindical. */
 const CLIENT_ID = '305499160088-dk14k2puhdaso68o8hv7500kkct5savn.apps.googleusercontent.com';
 const SCOPE = 'https://www.googleapis.com/auth/drive https://www.googleapis.com/auth/userinfo.email';
-const GKEY = 'ra_grupo', TKEY = 'ra_tok';
+const GKEY = 'ra_grupo' + SUF, TKEY = 'ra_tok';
 let G = {}; try{ G = JSON.parse(localStorage.getItem(GKEY)) || {}; }catch(e){ G = {}; }
 const guardarG = () => escribirOpt(GKEY, JSON.stringify(G));
 let sync = { st:'', msg:'', at:G.at || 0, corriendo:false, sucio:!!G.sucio, miembros:null };
@@ -1516,7 +1550,7 @@ function pintarGrupo(sinRecargar){
   if(!G.fileId){
     box.innerHTML = (pend ? '<div class="caja"><div><div class="caja-l">Te invitaron a un viaje</div><div class="caja-n">Únete al grupo</div><div class="caja-s">Entra con la cuenta de Google con la que te invitaron.</div></div><div class="btn-row"><button class="btn" type="button" id="gUnirPend">Unirme</button></div></div>' : '') +
       '<div class="card"><h2>Viajar en grupo</h2><p class="dim small" style="margin-top:0">El viaje queda guardado en tu Google Drive y lo compartes con quien viaja contigo. Todos ven y editan las mismas paradas, notas y links; sin señal se guarda en el teléfono y se sube al volver la conexión.</p>' +
-      '<h3>Crear un grupo con este viaje</h3><form id="gCrear" class="toolbar"><input id="gNombre" placeholder="Nombre del viaje" value="Carretera Austral" aria-label="Nombre del viaje" style="flex:1 1 200px"><button class="btn primary" type="submit">Crear grupo</button></form>' +
+      '<h3>Crear un grupo con este viaje</h3><form id="gCrear" class="toolbar"><input id="gNombre" placeholder="Nombre del viaje" value="' + esc(viajeActual().nombre) + '" aria-label="Nombre del viaje" style="flex:1 1 200px"><button class="btn primary" type="submit">Crear grupo</button></form>' +
       '<h3>Unirme a un grupo</h3><form id="gUnir" class="toolbar"><input id="gCod" placeholder="Pega el link de invitación" aria-label="Link de invitación" style="flex:1 1 200px"><button class="btn" type="submit">Unirme</button></form>' +
       '<p class="dim tiny">Se usa tu cuenta de Google con el mismo acceso que Gestión Sindical. Google puede avisar que la app no está verificada: es tu propia app, toca “Continuar”.</p></div>';
     $('#gCrear').addEventListener('submit', async e => {
@@ -1561,6 +1595,7 @@ async function flujoUnir(id){
       if(!mezclar){ D.paradas = []; D.borradas = {}; }
       G = { email:G.email, miNombre:G.miNombre, fileId:id, nombre:rem.nombre, link:meta.webViewLink, dueno:!!meta.ownedByMe };
       guardarG(); fusionar(rem); guardar(true); cerrarModal();
+      if(viajeActual().nombre === 'Viaje compartido' && rem.nombre){ viajeActual().nombre = rem.nombre; guardarViajes(); pintarViaje(); }
       if(mezclar){ sync.sucio = true; sincronizar({ silencioso:true }); } else { sync.at = Date.now(); sync.st = 'ok'; G.at = sync.at; guardarG(); }
       if(location.hash.indexOf('#unir-') === 0) history.replaceState(null, '', location.pathname);
       refrescar(); calcularRuta(); pintarChip(); pintarGrupo(); toast('Te uniste a "' + (rem.nombre || 'Viaje') + '"', 'ok');
@@ -1575,6 +1610,37 @@ async function flujoUnir(id){
 })();
 
 
+
+/* ---------- mis viajes ---------- */
+const guardarViajes = () => { try{ localStorage.setItem(VKEY, JSON.stringify(V)); }catch(e){} };
+function pintarViaje(){ $('#viajeN').textContent = viajeActual().nombre; document.title = viajeActual().nombre + ' · Ruta Austral'; }
+function resumenViaje(id){
+  let d = null, g = {}; try{ d = id === V.actual ? D : JSON.parse(localStorage.getItem('ra_datos' + sufijo(id))); }catch(e){}
+  try{ g = id === V.actual ? G : (JSON.parse(localStorage.getItem('ra_grupo' + sufijo(id))) || {}); }catch(e){}
+  const ps = (d && d.paradas) || [], n = ps.filter(p => p.enRuta).length, l = ps.filter(p => !p.enRuta && !p.evento && !p.gasto && !p.presupuesto).length;
+  return [n + (n === 1 ? ' parada' : ' paradas'), l ? l + (l === 1 ? ' lugar' : ' lugares') : '', g.fileId ? 'compartido' : ''].filter(Boolean).join(' · ');
+}
+function cambiarViaje(id){ V.actual = id; guardarViajes(); location.replace(location.pathname); }
+function misViajes(){
+  modal('<div class="modal-head"><h2>Mis viajes</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<div>' + V.lista.map(v => '<button type="button" class="vj' + (v.id === V.actual ? ' on' : '') + '" data-vj="' + esc(v.id) + '"><span class="vj-dot" aria-hidden="true"></span><span class="tx"><b>' + esc(v.nombre) + '</b><small>' + esc(resumenViaje(v.id)) + '</small></span></button>').join('') + '</div>' +
+    '<h3>Nuevo viaje</h3><form id="vjNuevo" class="toolbar"><input id="vjNom" placeholder="Ej: Chiloé en invierno" style="flex:1 1 180px" aria-label="Nombre del nuevo viaje"><button class="btn primary" type="submit">Crear</button></form>' +
+    '<h3>Este viaje</h3><form id="vjRen" class="toolbar"><input id="vjRenN" value="' + esc(viajeActual().nombre) + '" style="flex:1 1 180px" aria-label="Nombre del viaje"><button class="btn" type="submit">Renombrar</button></form>' +
+    (V.lista.length > 1 ? '<div class="modal-foot"><button class="btn danger sm" type="button" id="vjBorrar">Eliminar este viaje del teléfono</button><span></span></div>' : '') +
+    '<p class="dim tiny" style="margin:10px 0 0">Cada viaje tiene sus propias paradas, lugares, eventos, gastos y grupo. Al cambiar de viaje la app se recarga.</p>');
+  document.querySelectorAll('[data-vj]').forEach(b => b.onclick = () => { if(b.dataset.vj !== V.actual) cambiarViaje(b.dataset.vj); else cerrarModal(); });
+  $('#vjNuevo').onsubmit = e => { e.preventDefault(); const n = $('#vjNom').value.trim(); if(!n){ $('#vjNom').focus(); return; } const id = 'v' + Date.now().toString(36); V.lista.push({ id, nombre:n }); cambiarViaje(id); };
+  $('#vjRen').onsubmit = e => { e.preventDefault(); const n = $('#vjRenN').value.trim(); if(!n) return; viajeActual().nombre = n; guardarViajes(); pintarViaje(); cerrarModal(); toast('Viaje renombrado', 'ok'); };
+  if($('#vjBorrar')) $('#vjBorrar').onclick = () => confirmar('Eliminar viaje', 'Se borran de este teléfono las paradas, lugares, eventos y gastos de "' + viajeActual().nombre + '". ' + (G.fileId ? 'El archivo del grupo en Drive no se borra: puedes volver a unirte con el link de invitación.' : 'Exporta un respaldo antes si quieres conservarlo.'), 'Eliminar', () => {
+    const id = V.actual, sf = sufijo(id);
+    ['ra_datos', 'ra_grupo', 'ra_abiertos', 'ra_gm_pend', 'ra_gm_vistos', 'ra_gm_at'].forEach(k => { try{ localStorage.removeItem(k + sf); }catch(e){} });
+    V.lista = V.lista.filter(v => v.id !== id); cambiarViaje(V.lista[0].id);
+  });
+}
+$('#viajeBtn').onclick = misViajes;
+$('#mViajes').onclick = misViajes;
+if(SUF){ const fila = $('#btnReset').closest('.btn-row'); fila.previousElementSibling.classList.add('hidden'); fila.classList.add('hidden'); }
+pintarViaje();
 
 /* ---------- arranque ---------- */
 if('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('./sw.js').catch(() => {});
