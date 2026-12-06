@@ -295,7 +295,7 @@ textarea{ min-height:100px; resize:vertical; }
 .cal-res small{ display:block; font-size:.76rem; font-weight:700; color:var(--dim); }
 .cal-res b{ font-size:1rem; }
 .cal-nav{ display:flex; align-items:center; justify-content:space-between; margin-bottom:6px; }
-.cal-nav b{ font-size:1.05rem; text-transform:capitalize; }
+.cal-nav b{ font-size:1.05rem; }
 .cal-nav button{ width:44px; height:44px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); font-size:1.2rem; cursor:pointer; }
 .cal{ display:grid; grid-template-columns:repeat(7, 1fr); gap:2px 0; }
 .cal .dow{ text-align:center; font-size:.74rem; font-weight:700; color:var(--dim); padding:4px 0; }
@@ -1486,8 +1486,8 @@ function elegirFechas(id, volverFicha){
     const n = C.a && C.b ? difDias(C.a, C.b) : 0;
     modal('<div class="modal-head"><div><div class="modal-kick">Fechas de la parada</div><h2>' + esc(p.nombre) + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
       '<div class="cal-res"><div class="' + (C.paso === 'a' ? 'act' : '') + '"><small>Llegada</small><b>' + (C.a ? esc(larga(C.a)) : '—') + '</b></div><div class="' + (C.paso === 'b' ? 'act' : '') + '"><small>Partida</small><b>' + (C.b ? esc(larga(C.b)) : '—') + '</b></div></div>' +
-      '<p class="dim small" style="margin:-4px 0 8px">' + (C.paso === 'a' ? 'Toca el día de llegada.' : 'Ahora toca el día de partida (el mismo día si es de paso).') + (C.a && C.b ? ' <b style="color:var(--text)">' + (n ? n + (n === 1 ? ' noche' : ' noches') : 'De paso') + '</b>' : '') + '</p>' +
-      '<div class="cal-nav"><button type="button" id="calP" aria-label="Mes anterior">‹</button><b>' + esc(d1.toLocaleDateString('es-CL', { month:'long', year:'numeric' })) + '</b><button type="button" id="calN" aria-label="Mes siguiente">›</button></div>' +
+      '<p class="dim small" style="margin:-4px 0 8px">' + (C.paso === 'b' ? 'Ahora toca el día de partida (el mismo día si es de paso).' : C.a ? 'Listo: toca Guardar, o elige otro día de llegada.' : 'Toca el día de llegada.') + (C.a && C.b ? ' <b style="color:var(--text)">' + (n ? n + (n === 1 ? ' noche' : ' noches') : 'De paso') + '</b>' : '') + '</p>' +
+      '<div class="cal-nav"><button type="button" id="calP" aria-label="Mes anterior">‹</button><b>' + esc(d1.toLocaleDateString('es-CL', { month:'long', year:'numeric' }).replace(/^./, c => c.toUpperCase())) + '</b><button type="button" id="calN" aria-label="Mes siguiente">›</button></div>' +
       '<div class="cal">' + celdas + '</div>' +
       '<div class="cal-leyenda">Los días rayados ya son de otras paradas.</div>' +
       '<div class="modal-foot"><button class="btn sm" type="button" id="calX">Quitar fechas</button><div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="button" id="calOk"' + (C.a ? '' : ' disabled') + '>Guardar</button></div></div>');
