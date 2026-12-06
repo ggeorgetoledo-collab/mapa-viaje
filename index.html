@@ -366,7 +366,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 32 · 6-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 33 · 6-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -1430,7 +1430,8 @@ function entrar(){
     google.accounts.oauth2.initTokenClient({
       client_id:CLIENT_ID, scope:SCOPE,
       callback: async r => {
-        if(r.error){ reject(new Error(r.error_description || r.error)); return; }
+        if(r.error){ reject(new Error(r.error === 'access_denied' ? 'Google no dio acceso. Si decía “Acceso bloqueado”, tu correo debe estar agregado como usuario de prueba de la app.' : (r.error_description || r.error))); return; }
+        if(google.accounts.oauth2.hasGrantedAllScopes && !google.accounts.oauth2.hasGrantedAllScopes(r, 'https://www.googleapis.com/auth/drive')){ reject(new Error('Falta el permiso de Google Drive: vuelve a tocar Sincronizar y marca la casilla de Google Drive en la ventana de Google.')); return; }
         escribirOpt(TKEY, JSON.stringify({ a:r.access_token, e:Date.now() + (Number(r.expires_in) || 3600) * 1000 }));
         try{ const u = await (await fetch('https://www.googleapis.com/oauth2/v3/userinfo', { headers:{ Authorization:'Bearer ' + r.access_token } })).json(); if(u.email){ G.email = u.email.toLowerCase(); G.miNombre = u.name || ''; guardarG(); } }catch(e){}
         resolve();
@@ -1443,7 +1444,16 @@ async function gfetch(url, opts){
   const t = tok();
   const r = await fetch(url, Object.assign({}, opts || {}, { headers:Object.assign({ Authorization:'Bearer ' + (t && t.a) }, (opts && opts.headers) || {}) }));
   if(r.status === 401){ escribirOpt(TKEY, 'null'); throw Object.assign(new Error('El permiso de Google venció: toca Sincronizar.'), { auth:true }); }
-  if(!r.ok){ let m = ''; try{ m = (await r.json()).error.message; }catch(e){} throw Object.assign(new Error(r.status === 404 ? 'No encuentro el archivo del viaje en Drive (¿te quitaron el acceso?).' : (m || 'Error de Drive ' + r.status)), { status:r.status }); }
+  if(!r.ok){
+    let m = ''; try{ m = (await r.json()).error.message || ''; }catch(e){}
+    const quien = G.email ? 'la cuenta ' + G.email : 'esta cuenta de Google';
+    let txt;
+    if(/insufficient.*scope|scopes/i.test(m)){ escribirOpt(TKEY, 'null'); txt = 'Falta el permiso de Google Drive. Toca Sincronizar y, en la ventana de Google, marca la casilla de Google Drive antes de Continuar.'; }
+    else if(r.status === 404 || (r.status === 403 && /permission|insufficient|forbidden/i.test(m))) txt = 'Con ' + quien + ' no hay acceso a este viaje. Quien creó el grupo debe invitar ese mismo correo (Más → Grupo de viaje → Invitar), o entra con la cuenta que recibió la invitación.';
+    else if(r.status === 403 && /has not been used|disabled/i.test(m)) txt = 'La API de Google Drive no está activada en el proyecto de Google.';
+    else txt = m || 'Error de Drive ' + r.status;
+    throw Object.assign(new Error(txt), { status:r.status, detalle:m });
+  }
   return r;
 }
 const DRV = 'https://www.googleapis.com/drive/v3/files', UPL = 'https://www.googleapis.com/upload/drive/v3/files';
