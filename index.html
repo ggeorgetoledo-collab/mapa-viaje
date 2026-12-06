@@ -286,6 +286,31 @@ textarea{ min-height:100px; resize:vertical; }
 .gm-sel select{ width:auto; flex:1 1 140px; padding:6px 8px; font-size:.9rem; }
 .gm-acc{ display:flex; gap:6px; margin-top:8px; }
 .gm-acc .btn{ flex:1; }
+.tabs3{ display:flex; width:100%; } .tabs3 button{ flex:1; padding:9px 6px; font-size:.92rem; }
+.dia{ position:relative; padding-left:52px; padding-bottom:16px; }
+.dia::before{ content:''; position:absolute; left:18px; top:0; bottom:0; width:4px; background:var(--baker); }
+.dia:last-child::before{ bottom:auto; height:22px; }
+.dia-n{ position:absolute; left:0; top:0; width:40px; height:40px; border-radius:50%; background:var(--senal); color:#fff; border:3px solid var(--bg); box-shadow:0 0 0 2px var(--senal); display:flex; flex-direction:column; align-items:center; justify-content:center; font-weight:800; line-height:1; }
+.dia-n small{ font-size:.55rem; font-weight:700; opacity:.85; }
+.dia.hoy .dia-n{ background:var(--barcaza); color:#1C2421; box-shadow:0 0 0 2px var(--barcaza); }
+.dia.pasado .dia-n{ background:var(--baker); box-shadow:0 0 0 2px var(--baker); }
+.dia-f{ font-size:.82rem; font-weight:700; color:var(--dim); }
+.dia-t{ font-weight:800; font-size:1.08rem; line-height:1.25; }
+.dia-c{ background:var(--card); border:1px solid var(--border); border-radius:12px; padding:10px 12px; margin-top:6px; font-size:.9rem; box-shadow:var(--shd); }
+.dia-c > div + div{ margin-top:5px; }
+.dia-c .nota{ white-space:pre-wrap; color:var(--text); }
+.dia-c button.link{ background:none; border:none; padding:0; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; text-decoration:underline; text-underline-offset:3px; }
+.clima{ display:flex; gap:6px; overflow-x:auto; padding-bottom:4px; }
+.cl-d{ flex:none; min-width:62px; text-align:center; background:var(--bg); border-radius:10px; padding:6px 4px; font-size:.8rem; }
+.cl-d b{ display:block; font-size:1.3rem; line-height:1.3; } .cl-d span{ display:block; color:var(--dim); }
+.tarea{ display:flex; align-items:center; gap:10px; padding:9px 0; border-bottom:1px solid var(--border); }
+.tarea:last-child{ border-bottom:none; }
+.tarea label{ flex:1; display:flex; align-items:center; gap:10px; cursor:pointer; font-weight:600; }
+.tarea input{ width:22px; height:22px; accent-color:var(--primary); flex:none; }
+.tarea.hecha label span{ color:var(--dim); text-decoration:line-through; }
+.tramos{ display:grid; grid-template-columns:1fr; gap:8px; }
+.tramos .btn{ justify-content:space-between; }
+.st-s{ white-space:pre-line; }
 .monto{ font-size:1.6rem !important; font-weight:800; font-variant-numeric:tabular-nums; }
 @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
 </style>
@@ -309,7 +334,10 @@ textarea{ min-height:100px; resize:vertical; }
 
 <section id="v-ruta" class="hidden">
   <main>
-    <div class="card">
+    <div class="seg tabs3" id="rutaTabs" role="tablist" style="margin-bottom:12px"><button type="button" data-t="paradas">Paradas</button><button type="button" data-t="itin">Itinerario</button><button type="button" data-t="pend">Pendientes</button></div>
+    <div id="rutaItin" class="hidden"></div>
+    <div id="rutaPend" class="hidden"></div>
+    <div class="card" id="rutaParadas">
       <div class="card-head"><h2>Paradas de la ruta</h2><button class="btn primary sm" type="button" id="btnNuevaParada">+ Parada</button></div>
       <p class="dim small" style="margin-top:-4px">Cada parada forma un grupo en el catálogo: los lugares que guardes quedan en la parada más cercana. Para cambiar el orden, arrastra desde los seis puntos.</p>
       <div id="lista"></div>
@@ -348,6 +376,7 @@ textarea{ min-height:100px; resize:vertical; }
       <button type="button" id="mViajes"><span><b>Mis viajes</b><span>Cambiar de viaje, crear uno nuevo o renombrarlo</span></span></button>
       <button type="button" data-go="grupo"><span><b>Grupo de viaje</b><span>Sincronizado en Google Drive con quien viaja contigo</span></span></button>
     </div>
+    <div class="card" id="mapasOff"></div>
     <div class="card">
       <h2>Guardar lugares desde Google Maps</h2>
       <p class="dim small" style="margin:0">En Maps toca un lugar → <b>Compartir</b> → <b>Ruta Austral</b>. Se abre el formulario con el nombre, la dirección y el link; la ubicación sale del link o se busca en OpenStreetMap. El lugar queda en el grupo de la parada más cercana.</p>
@@ -366,7 +395,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 33 · 6-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 34 · 6-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -471,7 +500,8 @@ try{ navigator.storage && navigator.storage.persist && navigator.storage.persist
 
 const conCoord = p => p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(p.lng);
 const rutaParadas = () => D.paradas.filter(p => p.enRuta && conCoord(p));
-const lugares = () => D.paradas.filter(p => !p.enRuta && !p.evento && !p.gasto && !p.presupuesto);
+const especial = p => p.evento || p.gasto || p.presupuesto || p.tarea || p.diario;
+const lugares = () => D.paradas.filter(p => !p.enRuta && !especial(p));
 // Eventos (ferry, reservas…): ítems con evento:true, fecha, hora y la parada en "grupo"
 const eventos = () => D.paradas.filter(p => p.evento);
 // Gastos (gasto:true, monto, cat, pago) y presupuesto (un ítem presupuesto:true): viajan igual que el resto al grupo de Drive
@@ -487,7 +517,7 @@ function grupoDe(p, r){
   r.forEach(s => { const d = hav([p.lat, p.lng], [s.lat, s.lng]); if(!best || d < best.d - 1) best = { s, d }; });
   return best;
 }
-const mapsLink = p => { const l = p.links.find(x => /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(x.u)); return l ? linkSeguro(l.u) : (conCoord(p) ? 'https://www.google.com/maps/search/?api=1&query=' + p.lat + ',' + p.lng : ''); };
+const mapsLink = p => { if(!navigator.onLine && conCoord(p)) return 'https://www.google.com/maps/search/?api=1&query=' + p.lat + ',' + p.lng; const l = p.links.find(x => /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/i.test(x.u)); return l ? linkSeguro(l.u) : (conCoord(p) ? 'https://www.google.com/maps/search/?api=1&query=' + p.lat + ',' + p.lng : ''); };
 const PIN = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21s-6.5-5.8-6.5-11A6.5 6.5 0 0 1 18.5 10c0 5.2-6.5 11-6.5 11z"/><circle cx="12" cy="10" r="2.3"/></svg>';
 const btnMaps = (p, cls) => { const ml = mapsLink(p); return ml ? '<a class="' + cls + '" href="' + esc(ml) + '" target="_blank" rel="noopener" aria-label="Ver ' + esc(p.nombre || 'lugar') + ' en Google Maps">' + PIN + 'Ver en Maps</a>' : ''; };
 const gmaps = p => 'https://www.google.com/maps/dir/?api=1&destination=' + p.lat + ',' + p.lng + '&travelmode=driving&dir_action=navigate';
@@ -528,14 +558,15 @@ function ir(v){
   $('#bMas').classList.toggle('on', v === 'mas' || v === 'grupo');
   if(v === 'grupo') pintarGrupo();
   if(v === 'inicio') pintarInicio();
-  if(v === 'ruta') pintarLista();
+  if(v === 'ruta') pintarRuta();
+  if(v === 'mas') pintarMapasOff();
   if(v === 'mas') $('#optOscuro').checked = document.documentElement.getAttribute('data-theme') === 'dark';
   window.scrollTo(0, 0);
 }
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) ir(g.dataset.go); });
 $('#bNuevo').onclick = () => editar(null, null, { enRuta:false, tipo:'atractivo' });
 $('#btnNuevaParada').onclick = () => editar(null, null, { enRuta:true, tipo:'parada' });
-function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarLista(); if(vista === 'ir') pintarIr(); if(vista === 'gastos') pintarGastos(); }
+function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarRuta(); if(vista === 'ir') pintarIr(); if(vista === 'gastos') pintarGastos(); }
 
 /* ---------- catálogo ---------- */
 let tipoF = 'todo';
@@ -551,7 +582,7 @@ function abrirGrupo(id){
 }
 function filaLugar(p, dg){
   const sub = [TIPOS[p.tipo], dg && dg.d != null ? 'a ' + fmtKm(dg.d) : '', p.camping, p.visitado ? 'visitado' : '', (p.notas || '').split('\n')[0]].filter(Boolean).join(' · ');
-  return '<div class="lg-fila"><button type="button" class="lg' + (p.visitado ? ' vis' : '') + '" data-ver="' + esc(p.id) + '"><span class="lg-i ' + esc(p.tipo) + '" aria-hidden="true">' + (LETRA[p.tipo] || '•') + '</span><span class="lg-tx"><span class="lg-t">' + esc(p.nombre || 'Sin nombre') + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></button>' +
+  return '<div class="lg-fila"><button type="button" class="lg' + (p.visitado ? ' vis' : '') + '" data-ver="' + esc(p.id) + '"><span class="lg-i ' + esc(p.tipo) + '" aria-hidden="true">' + (LETRA[p.tipo] || '•') + '</span><span class="lg-tx"><span class="lg-t">' + (p.fav ? '★ ' : '') + esc(p.nombre || 'Sin nombre') + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></button>' +
     btnMaps(p, 'lg-maps') + '</div>';
 }
 function pintarInicio(){
@@ -569,6 +600,8 @@ function pintarInicio(){
   } else $('#letrero').innerHTML = r.length ? '<div class="senal" style="margin-bottom:18px"><div class="senal-fila"><div class="senal-n">Fin del camino</div></div><div class="senal-s" style="padding-left:0">Todas las paradas quedaron marcadas como visitadas</div></div>' : '';
 
 
+  // Bencina: dónde cargar desde la próxima parada
+  if(sig){ const ab = avisoBencina(sig, true); if(ab){ const pd = document.createElement('div'); pd.className = 'note' + (ab.alerta ? ' warn' : ''); pd.style.cssText = 'margin:-6px 0 18px;white-space:pre-line'; pd.textContent = ab.txt; $('#letrero').appendChild(pd); } }
   // Próximo evento (ferry, reserva…)
   const pe = proximoEvento();
   if(pe){ const pd = document.createElement('div'); pd.innerHTML = '<button type="button" class="prox" data-ev="' + esc(pe.id) + '">' + calEv(pe) + '<span style="flex:1"><span class="prox-k">Próximo evento · ' + esc(cuandoEv(pe)) + '</span><span class="ev-t">' + esc(pe.nombre) + '</span><span class="ev-s">' + esc([pe.hora, paradaDe(pe) ? paradaDe(pe).nombre : ''].filter(Boolean).join(' · ')) + '</span></span></button>'; $('#letrero').appendChild(pd.firstChild); }
@@ -593,7 +626,7 @@ function pintarInicio(){
     const total = lugares().filter(p => { const g = grupoDe(p, r); return g && g.s === s; }).length;
     const abierto = buscando || abiertos.has(s.id);
     const evs = eventosDe(s);
-    const sub = [fmtFecha(s.fecha), s.noches ? s.noches + (s.noches == 1 ? ' noche' : ' noches') : '', evs.length ? evs.length + (evs.length === 1 ? ' evento' : ' eventos') : '', s.visitado ? 'visitada' : ''].filter(Boolean).join(' · ');
+    const sub = [rangoParada(s), evs.length ? evs.length + (evs.length === 1 ? ' evento' : ' eventos') : '', s.visitado ? 'visitada' : ''].filter(Boolean).join(' · ');
     html += '<section class="grp' + (k === 0 ? ' pri' : '') + (k === visibles.length - 1 && !porGrupo._sin ? ' ult' : '') + (abierto ? ' abierto' : '') + '" id="g-' + esc(s.id) + '">' +
       '<div class="grp-n' + (s.visitado ? ' vis' : '') + '" aria-hidden="true">' + n + '</div>' +
       '<div class="grp-hw"><button type="button" class="grp-h" data-grp="' + esc(s.id) + '" aria-expanded="' + abierto + '"><span class="tx"><span class="grp-t">' + esc(s.nombre) + '</span>' + (sub ? '<br><span class="grp-s">' + esc(sub) + '</span>' : '') + '</span><span class="grp-cont' + ((buscando ? items.length : total) ? '' : ' cero') + '">' + (buscando ? items.length : total) + '</span></button>' + btnMaps(s, 'st-maps') + '</div>' +
@@ -631,7 +664,8 @@ function pintarLista(){
   const filas = D.paradas.map((p, i) => {
     if(!p.enRuta) return '';
     const n = r.indexOf(p) + 1, cerca = L.filter(x => { const g = grupoDe(x, r); return g && g.s === p; }).length;
-    const sub = [fmtFecha(p.fecha), p.noches ? p.noches + (p.noches == 1 ? ' noche' : ' noches') : '', cerca ? cerca + (cerca === 1 ? ' lugar' : ' lugares') : '', conCoord(p) ? '' : 'sin ubicación: no forma grupo'].filter(Boolean).join(' · ');
+    const ben = avisoBencina(p);
+    const sub = [rangoParada(p), cerca ? cerca + (cerca === 1 ? ' lugar' : ' lugares') : '', conCoord(p) ? '' : 'sin ubicación: no forma grupo'].filter(Boolean).join(' · ') + (ben ? '\n' + ben.txt : '');
     return '<div class="st"><div class="st-n' + (p.visitado ? ' vis' : '') + '">' + (n || '•') + '</div>' +
       '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + '</div><div class="st-s">' + esc(sub || 'Parada') + '</div></div>' + btnMaps(p, 'st-maps') +
       '<button type="button" class="asa" data-drag="' + i + '" aria-label="Mover ' + esc(p.nombre || 'parada') + ': arrastra, o usa las flechas del teclado"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button></div>';
@@ -898,7 +932,7 @@ function verEvento(id){
     '<h3>Notas</h3>' + (ev.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(ev.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas.</p>') +
     (ev.links.length ? '<h3>Links</h3><div class="links-ver">' + ev.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
     '<div class="acc">' + (ev.fecha ? '<a class="btn primary ancho" href="' + esc(calUrl(ev)) + '" target="_blank" rel="noopener">Agregar a Google Calendar (recordatorio)</a>' : '<p class="dim small ancho" style="margin:0">Ponle fecha para poder agregarlo al calendario.</p>') +
-    (p && conCoord(p) ? '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">Cómo llegar</a>' : '') + '<button class="btn" type="button" id="evComp">Compartir</button></div>' +
+    (p && conCoord(p) ? '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">Cómo llegar</a>' : '') + '<a class="btn" href="https://www.google.com/search?q=' + encodeURIComponent(ev.nombre + ' horario') + '" target="_blank" rel="noopener">Buscar horario</a><button class="btn" type="button" id="evComp">Compartir</button></div>' +
     '<label class="check" style="margin-top:12px"><input type="checkbox" id="evHecho" ' + (ev.visitado ? 'checked' : '') + '> Listo</label>' +
     '<p class="dim tiny" style="margin:10px 0 0">El aviso lo da Google Calendar: funciona con la app cerrada y sin señal. Al guardarlo, revisa que tenga la notificación que quieres (por ejemplo, 1 día antes).</p>' +
     '<div class="modal-foot"><span></span><button class="btn" type="button" id="evEd">Editar</button></div>');
@@ -957,7 +991,8 @@ function pintarGastos(){
   const dias = new Set(G2.map(g => g.fecha).filter(Boolean)).size;
   $('#gResumen').innerHTML = '<div class="g-tot"><div><div class="dim small" style="font-weight:700">Gastado</div><div class="g-num">' + clp(tot) + '</div></div>' +
     (meta ? '<div style="text-align:right"><div class="g-de">de ' + clp(meta) + '</div><div style="font-weight:800;color:' + (pc > 1 ? 'var(--bad)' : 'var(--ok)') + '">' + (pc > 1 ? 'Te pasaste por ' + clp(tot - meta) : 'Quedan ' + clp(meta - tot)) + '</div></div>' : '<button class="btn sm" type="button" id="gPonerP">Poner presupuesto</button>') + '</div>' +
-    (meta ? '<div class="barra-p' + clase + '"><i style="width:' + Math.min(100, pc * 100).toFixed(1) + '%"></i></div><div class="dim tiny">' + Math.round(pc * 100) + '% del presupuesto' + (dias ? ' · ' + clp(tot / dias) + ' por día en ' + dias + (dias === 1 ? ' día' : ' días') : '') + '</div>' : '') +
+    (meta ? '<div class="barra-p' + clase + '"><i style="width:' + Math.min(100, pc * 100).toFixed(1) + '%"></i></div><div class="dim tiny">' + Math.round(pc * 100) + '% del presupuesto' + (dias ? ' · ' + clp(tot / dias) + ' por día en ' + dias + (dias === 1 ? ' día' : ' días') : '') + '</div>' + ritmoPresupuesto(tot, meta) : '') +
+    (rendimiento() ? '<div class="g-cat"><span class="lg-i" aria-hidden="true">⛽</span><div class="tx"><div>Rendimiento real: <b>' + rendimiento().kml.toLocaleString('es-CL', { maximumFractionDigits:1 }) + ' km/L</b></div><div class="dim small">' + rendimiento().n + ' cargas · ' + Math.round(rendimiento().km).toLocaleString('es-CL') + ' km recorridos</div></div></div>' : '') +
     Object.keys(CATG).filter(k => porCat[k] || (P && P.montos && +P.montos[k])).map(k => {
       const m = P && P.montos ? +P.montos[k] || 0 : 0, v = porCat[k] || 0, q = m ? v / m : 0;
       return '<div class="g-cat"><span class="lg-i" aria-hidden="true">' + CATG[k][0] + '</span><div class="tx"><div style="display:flex;justify-content:space-between;gap:8px"><span>' + CATG[k][1] + '</span><b>' + clp(v) + (m ? ' <span class="dim" style="font-weight:600">/ ' + clp(m) + '</span>' : '') + '</b></div>' + (m ? '<div class="barra-p' + (q > 1 ? ' pasado' : q > .85 ? ' alto' : '') + '"><i style="width:' + Math.min(100, q * 100).toFixed(1) + '%"></i></div>' : '') + '</div></div>';
@@ -992,12 +1027,15 @@ function editarGasto(id){
     '<form id="fG" class="grid2">' +
     '<label class="f span2">Monto (CLP)<input id="gMonto" class="monto" inputmode="numeric" required value="' + (g.monto ? Math.round(g.monto) : '') + '" placeholder="$0" autocomplete="off"></label>' +
     '<div class="span2"><div class="f" style="margin-bottom:6px">Categoría</div><div class="cats-g">' + Object.keys(CATG).map(k => '<label><input type="radio" name="gCat" value="' + k + '"' + (k === g.cat ? ' checked' : '') + '>' + CATG[k][0] + ' ' + CATG[k][1] + '</label>').join('') + '</div></div>' +
-    '<label class="f span2">Detalle (opcional)<input id="gDet" value="' + esc(g.nombre) + '" placeholder="Ej: Copec Coyhaique, 30 L"></label>' +
+    '<label class="f span2">Detalle (opcional)<input id="gDet" value="' + esc(g.nombre) + '" placeholder="Ej: Copec Coyhaique"></label>' +
+    '<div class="span2 grid2" id="gBenc"><label class="f">Litros (opcional)<input id="gLit" type="number" min="0" step="0.1" inputmode="decimal" value="' + (g.litros || '') + '" placeholder="30"></label><label class="f">Odómetro km (opcional)<input id="gOdo" type="number" min="0" step="1" inputmode="numeric" value="' + (g.odo || '') + '" placeholder="84520"></label><span class="dim tiny span2">Con estanque lleno y el odómetro en cada carga, la app calcula el rendimiento real.</span></div>' +
     '<label class="f">Fecha<input id="gFecha" type="date" value="' + esc(g.fecha) + '"></label>' +
     '<label class="f">Pagó<select id="gPago">' + [n1, n2, ''].map(n => '<option value="' + esc(n) + '"' + (n === g.pago ? ' selected' : '') + '>' + (n ? esc(n) : 'Caja común / no importa') + '</option>').join('') + '</select></label>' +
     '<label class="f span2">Parada<select id="gPar"><option value="">Sin parada</option>' + r.map((x, i) => '<option value="' + esc(x.id) + '"' + (x.id === g.grupo ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(x.nombre) + '</option>').join('') + '</select></label>' +
     '</form>' +
     '<div class="modal-foot">' + (orig ? '<button class="btn danger" type="button" id="gBorrar">Eliminar</button>' : '<span></span>') + '<div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="submit" form="fG">Guardar</button></div></div>');
+  const verBenc = () => $('#gBenc').classList.toggle('hidden', (document.querySelector('input[name=gCat]:checked') || {}).value !== 'bencina');
+  verBenc(); document.querySelectorAll('input[name=gCat]').forEach(r2 => r2.addEventListener('change', verBenc));
   const inp = $('#gMonto');
   const fmt = () => { const n = inp.value.replace(/\D/g, ''); inp.value = n ? '$' + (+n).toLocaleString('es-CL') : ''; };
   fmt(); inp.addEventListener('input', fmt);
@@ -1006,7 +1044,9 @@ function editarGasto(id){
   $('#fG').addEventListener('submit', e => {
     e.preventDefault();
     const monto = +inp.value.replace(/\D/g, ''); if(!monto){ inp.focus(); return; }
-    Object.assign(g, { monto, cat:(document.querySelector('input[name=gCat]:checked') || {}).value || 'otros', nombre:$('#gDet').value.trim(), fecha:$('#gFecha').value, pago:$('#gPago').value, grupo:$('#gPar').value });
+    const catSel = (document.querySelector('input[name=gCat]:checked') || {}).value || 'otros';
+    Object.assign(g, { litros:catSel === 'bencina' ? +$('#gLit').value || 0 : 0, odo:catSel === 'bencina' ? +$('#gOdo').value || 0 : 0 });
+    Object.assign(g, { monto, cat:catSel, nombre:$('#gDet').value.trim(), fecha:$('#gFecha').value, pago:$('#gPago').value, grupo:$('#gPar').value });
     if(orig){ Object.assign(orig, g); tocar(orig); } else { g.pos = sigPos(); tocar(g); D.paradas.push(g); }
     guardar(); cerrarModal(); refrescar(); toast((orig ? 'Gasto actualizado: ' : 'Gasto anotado: ') + clp(monto), 'ok');
   });
@@ -1020,6 +1060,9 @@ function editarPresupuesto(){
     '<div class="span2 dim small">Por categoría (opcional). Si el total queda vacío, se usa la suma.</div>' +
     Object.keys(CATG).map(k => '<label class="f">' + CATG[k][0] + ' ' + CATG[k][1] + '<input class="din" data-k="' + k + '" inputmode="numeric" value="' + num(m[k]) + '" placeholder="$0"></label>').join('') +
     '<label class="f span2">Inicio del viaje (desde aquí se leen las compras del correo)<input id="pDesde" type="date" value="' + esc((P && P.desde) || '') + '"></label>' +
+    '<div class="span2 f" style="margin-top:6px">El auto (para el aviso de bencina)</div>' +
+    '<label class="f">Estanque (litros)<input id="pEst" type="number" min="10" step="1" value="' + ((P && P.estanque) || '') + '" placeholder="35"></label>' +
+    '<label class="f">Rendimiento (km/L)<input id="pRend" type="number" min="3" step="0.1" value="' + ((P && P.rend) || '') + '" placeholder="13"></label>' +
     '<div class="span2 f" style="margin-top:6px">Quiénes viajan</div>' +
     '<label class="f">Persona 1<input id="pN1" value="' + esc(n1) + '"></label><label class="f">Persona 2<input id="pN2" value="' + esc(n2) + '"></label>' +
     '</form>' +
@@ -1031,6 +1074,7 @@ function editarPresupuesto(){
     document.querySelectorAll('#fP [data-k]').forEach(i => { const v = +i.value.replace(/\D/g, ''); if(v){ montos[i.dataset.k] = v; suma += v; } });
     const tot = +$('#pTot').value.replace(/\D/g, '') || suma;
     const p = P || nuevaParada({ presupuesto:true, enRuta:false, tipo:'otro', nombre:'Presupuesto' });
+    Object.assign(p, { estanque:+$('#pEst').value || 0, rend:+$('#pRend').value || 0 });
     Object.assign(p, { monto:tot, montos, desde:$('#pDesde').value, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
     tocar(p); if(!P){ p.pos = sigPos(); D.paradas.push(p); }
     guardar(); cerrarModal(); refrescar(); toast('Presupuesto guardado', 'ok');
@@ -1158,6 +1202,186 @@ function pintarGm(){
   });
 }
 
+/* ---------- fechas ---------- */
+const sumarDias = (f, n) => { const d = new Date(f + 'T12:00:00'); d.setDate(d.getDate() + n); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+const difDias = (a, b) => Math.round((new Date(b + 'T12:00:00') - new Date(a + 'T12:00:00')) / 864e5);
+const salidaDe = p => p.salida || (p.fecha && p.noches !== '' && p.noches != null && !isNaN(+p.noches) ? sumarDias(p.fecha, +p.noches) : '');
+function rangoParada(p){
+  const a = p.fecha, b = salidaDe(p), n = a && b ? difDias(a, b) : (+p.noches || 0);
+  if(a && b && b !== a) return fmtFecha(a) + ' → ' + fmtFecha(b) + ' · ' + n + (n === 1 ? ' noche' : ' noches');
+  if(a) return fmtFecha(a) + (b === a ? ' · de paso' : '');
+  return p.noches ? p.noches + (p.noches == 1 ? ' noche' : ' noches') : '';
+}
+const fmtH = h => { const m = Math.round(h * 60); return m >= 60 ? Math.floor(m / 60) + ' h ' + String(m % 60).padStart(2, '0') : m + ' min'; };
+
+/* ---------- bencina: dónde cargar según la autonomía del auto ---------- */
+const KM_RUTA = 1.3; // la carretera es ~30 % más larga que la línea recta
+function autonomia(){ const P = presu(), est = (P && P.estanque) || 35, rd = (rendimiento() || {}).kml || (P && P.rend) || 13; return { km:est * rd * 1000, est, rd }; }
+function bencinaEn(s){ return lugares().filter(x => x.tipo === 'combustible' && conCoord(x) && hav([x.lat, x.lng], [s.lat, s.lng]) < 15000).sort((a, b) => hav([a.lat, a.lng], [s.lat, s.lng]) - hav([b.lat, b.lng], [s.lat, s.lng])); }
+function avisoBencina(s, desdeAqui){
+  const r = rutaParadas(), i = r.indexOf(s); if(i < 0) return null;
+  const hay = lugares().some(x => x.tipo === 'combustible' && conCoord(x));
+  if(!hay) return desdeAqui ? { txt:'⛽ Guarda bencineras (Buscar cerca → Bencina) y la app te dirá dónde cargar.', alerta:false } : null;
+  const aut = autonomia();
+  let km = 0, j = i + 1;
+  for(; j < r.length; j++){ km += hav([r[j - 1].lat, r[j - 1].lng], [r[j].lat, r[j].lng]) * KM_RUTA; if(bencinaEn(r[j]).length) break; }
+  const aqui = bencinaEn(s), dest = j < r.length ? r[j] : null, kmR = Math.round(km / 1000), largo = km > aut.km * .75;
+  if(!dest && i === r.length - 1) return null; // última parada: no queda camino
+  if(desdeAqui){
+    if(aqui.length) return { txt:'⛽ Hay bencina en ' + s.nombre + ' (' + aqui[0].nombre + ')' + (dest ? '. La siguiente guardada está en ' + dest.nombre + ', a ~' + kmR + ' km.' : '. Más adelante no tienes otra guardada (quedan ~' + kmR + ' km de ruta).') + (largo ? '\nLlena el estanque aquí.' : ''), alerta:largo };
+    // la próxima parada no tiene bencina: buscar la siguiente que sí
+    return dest ? { txt:'⛽ ' + s.nombre + ' no tiene bencina guardada. La próxima está en ' + dest.nombre + ' (~' + kmR + ' km más allá).', alerta:km > aut.km * .9 } : { txt:'⛽ No tienes bencineras guardadas desde ' + s.nombre + ' en adelante.', alerta:true };
+  }
+  if(!aqui.length || !largo) return null;
+  return { txt:'⛽ Llena el estanque aquí: ' + (dest ? 'la próxima bencina guardada está a ~' + kmR + ' km (' + dest.nombre + ')' : 'no tienes otra bencina guardada en los ~' + kmR + ' km que quedan') + (dest && km > aut.km ? '. Supera tu autonomía (~' + Math.round(aut.km / 1000) + ' km): lleva bidón.' : '.'), alerta:true };
+}
+function rendimiento(){
+  const c = gastos().filter(g => g.cat === 'bencina' && g.odo && g.litros).sort((a, b) => a.odo - b.odo);
+  if(c.length < 2) return null;
+  const km = c[c.length - 1].odo - c[0].odo, l = c.slice(1).reduce((a, g) => a + g.litros, 0);
+  return km > 0 && l > 0 ? { kml:km / l, km, n:c.length } : null;
+}
+function rangoViaje(){
+  const r = D.paradas.filter(x => x.enRuta && x.fecha), fs = r.map(x => x.fecha).concat(r.map(salidaDe).filter(Boolean)).sort();
+  return fs.length ? { ini:fs[0], fin:fs[fs.length - 1] } : null;
+}
+function ritmoPresupuesto(tot, meta){
+  const rv = rangoViaje(); if(!rv) return '';
+  const hoy = hoyISO(), total = difDias(rv.ini, rv.fin) + 1; if(total < 1 || hoy > rv.fin) return '';
+  const desde = hoy < rv.ini ? rv.ini : hoy, quedan = difDias(desde, rv.fin) + 1, resto = meta - tot;
+  let txt = '<div class="g-cat"><span class="lg-i" aria-hidden="true">📅</span><div class="tx"><div>' + (resto > 0 ? 'Quedan ' + clp(resto) + ' para ' + quedan + (quedan === 1 ? ' día' : ' días') + ': <b>' + clp(resto / quedan) + ' por día</b>' : 'Ya usaron todo el presupuesto') + '</div>';
+  if(hoy >= rv.ini){
+    const pasados = difDias(rv.ini, hoy) + 1, ideal = meta / total, real = tot / pasados;
+    txt += '<div class="small" style="color:' + (real > ideal * 1.1 ? 'var(--warn)' : 'var(--dim)') + '">' + (real > ideal * 1.1 ? 'Van gastando ' + clp(real) + ' por día y el presupuesto da ' + clp(ideal) + ': conviene bajar el ritmo.' : 'Van en ritmo: ' + clp(real) + ' por día de ' + clp(ideal) + ' posibles.') + '</div>';
+  } else txt += '<div class="dim small">El viaje dura ' + total + ' días (' + fmtFecha(rv.ini) + ' → ' + fmtFecha(rv.fin) + ').</div>';
+  return txt + '</div></div>';
+}
+
+/* ---------- clima por parada (Open-Meteo, gratis y sin clave) ---------- */
+const WMO = c => c === 0 ? '☀️' : c <= 2 ? '🌤️' : c === 3 ? '☁️' : c <= 48 ? '🌫️' : c <= 57 ? '🌦️' : c <= 67 ? '🌧️' : c <= 77 ? '🌨️' : c <= 82 ? '🌧️' : c <= 86 ? '🌨️' : '⛈️';
+const leerClimas = () => { try{ return JSON.parse(leerOpt('ra_clima')) || {}; }catch(e){ return {}; } };
+const climaGuardado = s => { const c = leerClimas()[s.id]; return c && (Date.now() - c.t < 6 * 36e5 || !navigator.onLine) ? c : null; };
+async function climaDe(s){
+  const g = climaGuardado(s); if(g) return g;
+  if(!navigator.onLine || !conCoord(s)) return leerClimas()[s.id] || null;
+  try{
+    const j = await (await fetch('https://api.open-meteo.com/v1/forecast?latitude=' + s.lat + '&longitude=' + s.lng + '&daily=weathercode,temperature_2m_max,temperature_2m_min,precipitation_probability_max,windspeed_10m_max&timezone=America%2FSantiago&forecast_days=7')).json();
+    if(!j.daily) return null;
+    const d = j.daily, c = { t:Date.now(), dias:d.time.map((f, i) => ({ f, c:d.weathercode[i], max:d.temperature_2m_max[i], min:d.temperature_2m_min[i], ll:d.precipitation_probability_max[i], v:d.windspeed_10m_max[i] })) };
+    const all = leerClimas(); all[s.id] = c; const ks = Object.keys(all); if(ks.length > 40) ks.sort((a, b) => all[a].t - all[b].t).slice(0, ks.length - 40).forEach(k => delete all[k]);
+    escribirOpt('ra_clima', JSON.stringify(all)); return c;
+  }catch(e){ return leerClimas()[s.id] || null; }
+}
+const htmlClima = c => c.dias.map(d => '<div class="cl-d"><span>' + esc(new Date(d.f + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'short', day:'numeric' })) + '</span><b>' + WMO(d.c) + '</b>' + Math.round(d.max) + '° / ' + Math.round(d.min) + '°<span>💧' + (d.ll == null ? '–' : d.ll) + '% · 💨' + Math.round(d.v) + '</span></div>').join('') + (Date.now() - c.t > 6 * 36e5 ? '<span class="dim tiny" style="align-self:center">guardado hace ' + Math.round((Date.now() - c.t) / 36e5) + ' h</span>' : '');
+
+/* ---------- Ruta: Paradas · Itinerario · Pendientes ---------- */
+let rutaTab = leerOpt('ra_rutatab') || 'paradas';
+$('#rutaTabs').addEventListener('click', e => { const b = e.target.closest('[data-t]'); if(!b) return; rutaTab = b.dataset.t; escribirOpt('ra_rutatab', rutaTab); pintarRuta(); });
+function pintarRuta(){
+  [...$('#rutaTabs').children].forEach(b => { b.classList.toggle('on', b.dataset.t === rutaTab); b.setAttribute('aria-selected', b.dataset.t === rutaTab); });
+  $('#rutaParadas').classList.toggle('hidden', rutaTab !== 'paradas'); $('#rutaItin').classList.toggle('hidden', rutaTab !== 'itin'); $('#rutaPend').classList.toggle('hidden', rutaTab !== 'pend');
+  if(rutaTab === 'paradas') pintarLista(); else if(rutaTab === 'itin') pintarItin(); else pintarPend();
+}
+function itinerario(){
+  const rv = rangoViaje(); if(!rv) return [];
+  const r = D.paradas.filter(x => x.enRuta), rc = rutaParadas(), dias = [];
+  for(let f = rv.ini, n = 1; f <= rv.fin && n <= 120; f = sumarDias(f, 1), n++){
+    const llega = r.filter(x => x.fecha === f), sale = r.filter(x => salidaDe(x) === f && x.fecha !== f), esta = r.filter(x => x.fecha && x.fecha < f && salidaDe(x) > f);
+    let titulo, donde = null, km = 0;
+    if(llega.length && sale.length){
+      titulo = sale.map(x => x.nombre).join(', ') + ' → ' + llega.map(x => x.nombre).join(' → ');
+      const a = rc.indexOf(sale[0]), b = rc.indexOf(llega[llega.length - 1]);
+      if(a >= 0 && b > a) for(let k = a + 1; k <= b; k++) km += hav([rc[k - 1].lat, rc[k - 1].lng], [rc[k].lat, rc[k].lng]) * KM_RUTA;
+      donde = llega[llega.length - 1];
+    } else if(llega.length){ titulo = (n === 1 ? 'Salida: ' : 'Llegada a ') + llega.map(x => x.nombre).join(' → '); donde = llega[llega.length - 1]; }
+    else if(sale.length){ titulo = 'Salida de ' + sale.map(x => x.nombre).join(', '); donde = sale[0]; }
+    else if(esta.length){ titulo = 'En ' + esta[0].nombre; donde = esta[0]; }
+    else titulo = 'Sin planificar';
+    dias.push({ f, n, titulo, donde, km, eventos:eventos().filter(e => e.fecha === f).sort(ordenEv), gasto:gastos().filter(g => g.fecha === f).reduce((a, g) => a + g.monto, 0), nota:D.paradas.find(x => x.diario && x.fecha === f) });
+  }
+  return dias;
+}
+function pintarItin(){
+  const dias = itinerario(), hoy = hoyISO();
+  if(!dias.length){ $('#rutaItin').innerHTML = '<div class="card"><p style="margin:0">Pon fecha de <b>llegada</b> y <b>partida</b> a las paradas (en Paradas, toca una → Editar) y aquí aparece el viaje día a día.</p></div>'; return; }
+  const sinPlan = dias.filter(d => d.titulo === 'Sin planificar').length;
+  $('#rutaItin').innerHTML = '<div class="toolbar" style="justify-content:space-between"><span class="dim small">' + dias.length + ' días · ' + fmtFecha(dias[0].f) + ' → ' + fmtFecha(dias[dias.length - 1].f) + (sinPlan ? ' · ' + sinPlan + ' sin planificar' : '') + '</span><button class="btn sm" type="button" id="itExp">Exportar diario</button></div>' +
+    dias.map(d => {
+      const cl = d.donde ? climaGuardado(d.donde) : null, cd = cl && cl.dias.find(x => x.f === d.f);
+      return '<div class="dia' + (d.f === hoy ? ' hoy' : d.f < hoy ? ' pasado' : '') + '"><div class="dia-n"><small>DÍA</small>' + d.n + '</div>' +
+        '<div class="dia-f">' + esc(new Date(d.f + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'long', day:'numeric', month:'long' })) + (d.f === hoy ? ' · hoy' : '') + '</div>' +
+        '<div class="dia-t">' + esc(d.titulo) + '</div>' +
+        '<div class="dia-c">' +
+          (d.km ? '<div>🚗 ~' + Math.round(d.km / 1000) + ' km · ~' + fmtH(d.km / 1000 / 50) + ' de manejo (aprox., ripio incluido)</div>' : '') +
+          (cd ? '<div>' + WMO(cd.c) + ' ' + Math.round(cd.max) + '° / ' + Math.round(cd.min) + '° · lluvia ' + (cd.ll == null ? '–' : cd.ll) + '% · viento ' + Math.round(cd.v) + ' km/h</div>' : '') +
+          d.eventos.map(e => '<div>🗓 <button type="button" class="link" data-ev="' + esc(e.id) + '">' + esc((e.hora ? e.hora + ' · ' : '') + e.nombre) + '</button></div>').join('') +
+          (d.gasto ? '<div>💳 ' + clp(d.gasto) + ' gastado</div>' : '') +
+          (d.nota && d.nota.notas ? '<div class="nota">📝 ' + esc(d.nota.notas) + '</div>' : '') +
+          '<div><button type="button" class="link" data-nota="' + d.f + '">' + (d.nota && d.nota.notas ? 'Editar nota del día' : '+ Nota del día') + '</button>' + (d.donde ? ' · <button type="button" class="link" data-ver="' + esc(d.donde.id) + '">Ficha de ' + esc(d.donde.nombre) + '</button>' : '') + '</div>' +
+        '</div></div>';
+    }).join('');
+  if(navigator.onLine){
+    const lim = sumarDias(hoy, 6), pend = [...new Set(dias.filter(d => d.donde && conCoord(d.donde) && d.f >= hoy && d.f <= lim && !climaGuardado(d.donde)).map(d => d.donde))];
+    if(pend.length && !pintarItin.cargando){ pintarItin.cargando = true; Promise.all(pend.map(climaDe)).then(() => { pintarItin.cargando = false; if(vista === 'ruta' && rutaTab === 'itin' && pend.some(climaGuardado)) pintarItin(); }); }
+  }
+}
+$('#rutaItin').addEventListener('click', e => {
+  const n = e.target.closest('[data-nota]'); if(n){ editarNota(n.dataset.nota); return; }
+  const ev = e.target.closest('[data-ev]'); if(ev){ verEvento(ev.dataset.ev); return; }
+  const v = e.target.closest('[data-ver]'); if(v){ ver(v.dataset.ver); return; }
+  if(e.target.closest('#itExp')) exportarDiario();
+});
+function editarNota(f){
+  const orig = D.paradas.find(x => x.diario && x.fecha === f);
+  modal('<div class="modal-head"><div><div class="modal-kick">Diario</div><h2>' + esc(new Date(f + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'long', day:'numeric', month:'long' })) + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<textarea id="nTxt" style="min-height:180px" placeholder="Qué hicimos, qué vimos, qué recordar…">' + esc(orig ? orig.notas : '') + '</textarea>' +
+    '<div class="modal-foot"><span></span><div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="button" id="nOk">Guardar</button></div></div>');
+  setTimeout(() => $('#nTxt').focus(), 50);
+  $('#nOk').onclick = () => {
+    const t = $('#nTxt').value.trim();
+    if(orig){ if(t){ orig.notas = t; tocar(orig); } else borrar(orig); }
+    else if(t){ const p = nuevaParada({ diario:true, enRuta:false, tipo:'otro', nombre:'Diario ' + f, fecha:f, notas:t, pos:sigPos() }); tocar(p); D.paradas.push(p); }
+    guardar(); cerrarModal(); refrescar(); toast('Nota guardada', 'ok');
+  };
+}
+function exportarDiario(){
+  const dias = itinerario(), favs = lugares().filter(p => p.fav), tot = gastos().reduce((a, g) => a + g.monto, 0);
+  const h = '<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>' + esc(viajeActual().nombre) + '</title><style>body{font-family:system-ui,sans-serif;max-width:720px;margin:24px auto;padding:0 16px;line-height:1.5;color:#1C2421}h1{margin:0 0 4px}h2{font-size:1.1rem;margin:22px 0 2px}.f{color:#56625D;font-size:.9rem}ul{margin:4px 0;padding-left:20px}.n{white-space:pre-wrap;background:#F1F4F2;padding:8px 12px;border-radius:8px}</style></head><body>' +
+    '<h1>' + esc(viajeActual().nombre) + '</h1><div class="f">' + (dias.length ? esc(fmtFecha(dias[0].f) + ' → ' + fmtFecha(dias[dias.length - 1].f) + ' · ' + dias.length + ' días') : '') + (tot ? ' · gastos ' + clp(tot) : '') + '</div>' +
+    dias.map(d => '<h2>Día ' + d.n + ' · ' + esc(d.titulo) + '</h2><div class="f">' + esc(new Date(d.f + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'long', day:'numeric', month:'long', year:'numeric' })) + (d.km ? ' · ~' + Math.round(d.km / 1000) + ' km' : '') + (d.gasto ? ' · ' + clp(d.gasto) : '') + '</div>' +
+      (d.eventos.length ? '<ul>' + d.eventos.map(e => '<li>' + esc((e.hora ? e.hora + ' · ' : '') + e.nombre) + '</li>').join('') + '</ul>' : '') +
+      (d.nota && d.nota.notas ? '<div class="n">' + esc(d.nota.notas) + '</div>' : '')).join('') +
+    (favs.length ? '<h2>★ Favoritos y para volver</h2><ul>' + favs.map(p => '<li>' + esc(p.nombre) + (grupoDe(p) ? ' — cerca de ' + esc(grupoDe(p).s.nombre) : '') + (p.notas ? ': ' + esc(p.notas.split('\n')[0]) : '') + '</li>').join('') + '</ul>' : '') +
+    '</body></html>';
+  descargar('diario ' + viajeActual().nombre.replace(/[^\w áéíóúñÁÉÍÓÚÑ-]/g, '') + '.html', h, 'text/html'); toast('Diario descargado: ábrelo para leerlo o imprimirlo', 'ok');
+}
+
+/* ---------- pendientes compartidos ---------- */
+const SUGERIDOS = ['Reservar ferry Hornopirén → Caleta Gonzalo', 'Padrón del auto', 'Seguro obligatorio para Argentina', 'Poder notarial si el auto no está a nombre de quien maneja', 'Revisar rueda de repuesto, gata y llave de ruedas', 'Bidón para bencina', 'Efectivo (pocos cajeros en el sur)', 'Descargar mapas sin conexión en Google Maps', 'Botiquín y bloqueador', 'Volver sin frutas, verduras ni carnes frescas (SAG)'];
+const tareas = () => D.paradas.filter(p => p.tarea).sort((a, b) => (a.visitado - b.visitado) || a.pos - b.pos);
+function pintarPend(){
+  const t = tareas(), hechas = t.filter(x => x.visitado).length;
+  $('#rutaPend').innerHTML = '<div class="card"><div class="card-head"><h2>Pendientes</h2>' + (t.length ? '<span class="dim small">' + hechas + ' de ' + t.length + ' listos</span>' : '') + '</div>' +
+    '<form id="tNueva" class="toolbar"><input id="tTxt" placeholder="Ej: Comprar cadenas" style="flex:1 1 180px" aria-label="Nuevo pendiente"><button class="btn primary" type="submit">Agregar</button></form>' +
+    (t.length ? t.map(x => '<div class="tarea' + (x.visitado ? ' hecha' : '') + '"><label><input type="checkbox" data-tk="' + esc(x.id) + '"' + (x.visitado ? ' checked' : '') + '><span>' + esc(x.nombre) + '</span></label><button class="x" type="button" data-tx="' + esc(x.id) + '" aria-label="Quitar ' + esc(x.nombre) + '">✕</button></div>').join('') : '<p class="dim" style="margin:6px 0 10px">Aún no hay pendientes.</p>') +
+    (t.length ? '' : '<button class="btn" type="button" id="tSug">Agregar lista sugerida para la Carretera Austral</button>') +
+    '<p class="dim tiny" style="margin:10px 0 0">Se comparten con el grupo: lo que uno marca, el otro lo ve listo.</p></div>';
+  const nueva = txt => { const p = nuevaParada({ tarea:true, enRuta:false, tipo:'otro', nombre:txt, pos:sigPos() }); tocar(p); D.paradas.push(p); };
+  $('#tNueva').onsubmit = e => { e.preventDefault(); const v = $('#tTxt').value.trim(); if(!v) return; nueva(v); guardar(); pintarPend(); setTimeout(() => $('#tTxt').focus(), 30); };
+  if($('#tSug')) $('#tSug').onclick = () => { SUGERIDOS.forEach(nueva); guardar(); pintarPend(); };
+  $('#rutaPend').querySelectorAll('[data-tk]').forEach(c => c.onchange = () => { const x = D.paradas.find(p => p.id === c.dataset.tk); if(x){ x.visitado = c.checked; tocar(x); guardar(); pintarPend(); } });
+  $('#rutaPend').querySelectorAll('[data-tx]').forEach(b => b.onclick = () => { const x = D.paradas.find(p => p.id === b.dataset.tx); if(!x) return; borrar(x); guardar(); pintarPend(); toast('Quitado: ' + x.nombre, '', { t:'Deshacer', fn:() => { tocar(x); D.paradas.push(x); guardar(); pintarPend(); } }); });
+}
+
+/* ---------- mapas sin conexión (se descargan en Google Maps) ---------- */
+function pintarMapasOff(){
+  const r = rutaParadas(), tramos = [];
+  for(let i = 0; i < r.length - 1; i++){ const a = r[i], b = r[i + 1], d = hav([a.lat, a.lng], [b.lat, b.lng]); if(d < 3000) continue; tramos.push({ a, b, d, lat:(a.lat + b.lat) / 2, lng:(a.lng + b.lng) / 2 }); }
+  const z = d => d < 40000 ? 11 : d < 90000 ? 10 : d < 180000 ? 9 : 8;
+  $('#mapasOff').innerHTML = '<h2>Mapas sin conexión</h2><p class="dim small" style="margin-top:-4px">Descárgalos con wifi antes de salir. Cada botón abre Google Maps en ese tramo; ahí toca tu foto → <b>Mapas sin conexión</b> → <b>Selecciona tu propio mapa</b> → Descargar. Con los tramos descargados, “Cómo llegar” e “Ir” navegan sin señal.</p>' +
+    (tramos.length ? '<div class="tramos">' + tramos.map(t => '<a class="btn" href="https://www.google.com/maps/@' + t.lat.toFixed(4) + ',' + t.lng.toFixed(4) + ',' + z(t.d) + 'z" target="_blank" rel="noopener"><span>' + esc(t.a.nombre + ' → ' + t.b.nombre) + '</span><span class="dim small">~' + Math.round(t.d * KM_RUTA / 1000) + ' km</span></a>').join('') + '</div>' : '<p class="dim small">Agrega paradas con ubicación para ver los tramos.</p>');
+}
+
 /* ---------- ficha: de Ruta Austral hacia Maps, Waze o quien sea ---------- */
 function ver(id){
   const p = D.paradas.find(x => x.id === id); if(!p) return;
@@ -1166,7 +1390,7 @@ function ver(id){
   const cerca = p.enRuta ? lugares().filter(x => { const g = grupoDe(x, r); return g && g.s === p; }).length : 0;
   const kick = p.enRuta ? (n ? 'Parada ' + n + ' de ' + r.length : 'Parada sin ubicación') : TIPOS[p.tipo] + (dg ? ' · cerca de ' + dg.s.nombre + (dg.d != null ? ' (' + fmtKm(dg.d) + ')' : '') : ' · sin ubicación');
   modal('<div class="modal-head"><div><div class="modal-kick">' + esc(kick) + '</div><h2>' + esc(p.nombre || 'Sin nombre') + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
-    '<div class="hub-ks">' + [fmtFecha(p.fecha), p.noches ? p.noches + (p.noches == 1 ? ' noche' : ' noches') : '', p.costo ? '$' + Number(p.costo).toLocaleString('es-CL') : ''].filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+    '<div class="hub-ks">' + [p.enRuta ? rangoParada(p) : fmtFecha(p.fecha), p.costo ? '$' + Number(p.costo).toLocaleString('es-CL') : ''].filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
     (p.camping ? '<h3>Camping / alojamiento</h3><p style="margin:0">' + esc(p.camping) + '</p>' : '') +
     '<h3>Notas</h3>' + (p.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(p.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas todavía.</p>') +
     (p.links.length ? '<h3>Links</h3><div class="links-ver">' + p.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
@@ -1176,16 +1400,22 @@ function ver(id){
       (p.enRuta ? '<button class="btn" type="button" id="vEvento">+ Evento</button>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vBuscar">Buscar cerca en Maps</button>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vCerca">' + (cerca ? cerca + (cerca === 1 ? ' lugar cerca' : ' lugares cerca') : 'Lugares cerca') + '</button>' : '') +
+      (p.enRuta ? '<a class="btn" href="https://www.google.com/search?q=' + encodeURIComponent('estado camino ruta ' + p.nombre + ' vialidad') + '" target="_blank" rel="noopener">Estado del camino</a>' : '') +
       '<button class="btn" type="button" id="vComp">Compartir</button>' +
     '</div>' +
+    (p.enRuta && avisoBencina(p) ? '<div class="note' + (avisoBencina(p).alerta ? ' warn' : '') + '" style="white-space:pre-line">' + esc(avisoBencina(p).txt) + '</div>' : '') +
+    (p.enRuta && conCoord(p) ? '<h3>Pronóstico</h3><div id="vClima" class="clima"><span class="dim small">Cargando pronóstico…</span></div>' : '') +
     '<label class="check" style="margin-top:12px"><input type="checkbox" id="vVis" ' + (p.visitado ? 'checked' : '') + '> ' + (p.enRuta ? 'Ya pasé por aquí' : 'Ya fui') + '</label>' +
+    (p.enRuta ? '' : '<label class="check" style="margin-top:6px"><input type="checkbox" id="vFav" ' + (p.fav ? 'checked' : '') + '> ★ Favorito / para volver</label>') +
     '<div class="modal-foot"><span></span><button class="btn" type="button" id="vEditar">Editar</button></div>');
   if($('#vEvento')) $('#vEvento').onclick = () => editarEvento(null, p.id);
   if($('#vBuscar')) $('#vBuscar').onclick = () => buscarCerca(p.id);
   if($('#vCerca')) $('#vCerca').onclick = () => { cerrarModal(); abrirGrupo(p.id); };
   $('#vComp').onclick = () => compartir(p);
   $('#vVis').onchange = e => { p.visitado = e.target.checked; tocar(p); guardar(); refrescar(); };
+  if($('#vFav')) $('#vFav').onchange = e => { p.fav = e.target.checked; tocar(p); guardar(); refrescar(); };
   $('#vEditar').onclick = () => editar(p.id);
+  if($('#vClima')) climaDe(p).then(c => { const el = $('#vClima'); if(el) el.innerHTML = c ? htmlClima(c) : '<span class="dim small">Sin pronóstico (necesita señal).</span>'; });
 }
 async function compartir(p){
   const url = mapsLink(p);
@@ -1216,12 +1446,13 @@ function editar(id, centro, pre){
     '<form id="fEd" class="grid2">' +
     '<label class="f span2">Nombre<input id="eNom" required value="' + esc(p.nombre) + '" placeholder="Ej: Camping Los Arrayanes"></label>' +
     '<label class="f">Tipo<select id="eTipo">' + Object.keys(TIPOS).map(k => '<option value="' + k + '"' + (k === p.tipo ? ' selected' : '') + '>' + TIPOS[k] + '</option>').join('') + '</select></label>' +
-    '<label class="f">Fecha<input id="eFecha" type="date" value="' + esc(p.fecha) + '"></label>' +
+    '<label class="f"><span id="eFechaT">' + (p.enRuta ? 'Llegada' : 'Fecha') + '</span><input id="eFecha" type="date" value="' + esc(p.fecha) + '"></label>' +
+    '<label class="f" id="eSalW">Partida<input id="eSal" type="date" value="' + esc(p.salida || salidaDe(p)) + '"></label>' +
     '<label class="check span2"><input type="checkbox" id="eRuta" ' + (p.enRuta ? 'checked' : '') + '> Es una parada de la ruta (forma un grupo y se numera)</label>' +
     '<label class="f span2" id="eGrupoW">Grupo<select id="eGrupo"><option value="">Automático: la parada más cercana</option>' + rutaParadas().filter(s => s.id !== p.id).map((s, i) => '<option value="' + esc(s.id) + '"' + (p.grupo === s.id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(s.nombre) + '</option>').join('') + '</select><span class="dim tiny" id="eGrupoHint" style="font-weight:600"></span></label>' +
     '<label class="f span2">Ubicación (coordenadas o link de Google Maps)<input id="eCoord" value="' + esc(coordTxt) + '" placeholder="-45.5729, -72.0678 o pega un link" inputmode="text"></label>' +
     '<div class="span2 btn-row"><button class="btn sm" type="button" id="eAqui">Usar mi ubicación</button><span class="dim tiny" id="eCoordMsg" style="align-self:center"></span></div>' +
-    '<label class="f">Noches<input id="eNoches" type="number" min="0" step="1" value="' + esc(p.noches) + '"></label>' +
+    '<label class="f">Noches<input id="eNoches" type="number" min="0" step="1" value="' + esc(p.noches !== '' && p.noches != null ? p.noches : (p.fecha && p.salida ? difDias(p.fecha, p.salida) : '')) + '"></label>' +
     '<label class="f">Costo estimado ($)<input id="eCosto" type="number" min="0" step="500" value="' + esc(p.costo) + '"></label>' +
     '<label class="f span2">Camping / alojamiento<input id="eCamp" value="' + esc(p.camping) + '" placeholder="Nombre, precio por noche, teléfono…"></label>' +
     '<label class="f span2">Notas<textarea id="eNotas" placeholder="Qué ver, horarios, combustible, recomendaciones…">' + esc(p.notas) + '</textarea></label>' +
@@ -1237,7 +1468,11 @@ function editar(id, centro, pre){
   $('#eLinks').addEventListener('input', e => { const t = e.target; if(t.dataset.lt) links[+t.dataset.lt].t = t.value; if(t.dataset.lu) links[+t.dataset.lu].u = t.value; });
   $('#eLinks').addEventListener('click', e => { const b = e.target.closest('[data-lx]'); if(b){ links.splice(+b.dataset.lx, 1); pintarLinks(); } });
   $('#eAddLink').onclick = () => { links.push({ t:'', u:'' }); pintarLinks(); const ins = $('#eLinks').querySelectorAll('[data-lu]'); ins[ins.length - 1].focus(); };
-  const verGrupo = () => $('#eGrupoW').classList.toggle('hidden', $('#eRuta').checked);
+  const verGrupo = () => { const en = $('#eRuta').checked; $('#eGrupoW').classList.toggle('hidden', en); $('#eSalW').classList.toggle('hidden', !en); $('#eFechaT').textContent = en ? 'Llegada' : 'Fecha'; };
+  const nochesAuto = () => { const a = $('#eFecha').value, b = $('#eSal').value; if(a && b && b >= a) $('#eNoches').value = difDias(a, b); };
+  $('#eFecha').addEventListener('change', () => { if($('#eSal').value && $('#eSal').value < $('#eFecha').value) $('#eSal').value = $('#eFecha').value; nochesAuto(); });
+  $('#eSal').addEventListener('change', nochesAuto);
+  $('#eNoches').addEventListener('input', () => { const a = $('#eFecha').value, n = +$('#eNoches').value; if(a && $('#eNoches').value !== '') $('#eSal').value = sumarDias(a, n); });
   const hintGrupo = () => {
     const el = $('#eGrupoHint'); if(!el) return;
     const c = leerCoords($('#eCoord').value), sel = $('#eGrupo').value, r = rutaParadas().filter(x => x.id !== p.id);
@@ -1265,7 +1500,7 @@ function editar(id, centro, pre){
     const nombre = $('#eNom').value.trim(); if(!nombre){ $('#eNom').focus(); return; }
     const c = leerCoords($('#eCoord').value);
     if($('#eCoord').value.trim() && !c){ $('#eCoordMsg').textContent = 'Revisa la ubicación: no reconozco coordenadas.'; $('#eCoord').focus(); return; }
-    Object.assign(p, { nombre, tipo:$('#eTipo').value, fecha:$('#eFecha').value, enRuta:$('#eRuta').checked, lat:c ? c[0] : null, lng:c ? c[1] : null,
+    Object.assign(p, { nombre, tipo:$('#eTipo').value, fecha:$('#eFecha').value, salida:$('#eRuta').checked ? $('#eSal').value : '', enRuta:$('#eRuta').checked, lat:c ? c[0] : null, lng:c ? c[1] : null,
       grupo:$('#eRuta').checked ? '' : $('#eGrupo').value, noches:$('#eNoches').value, costo:$('#eCosto').value, camping:$('#eCamp').value.trim(), notas:$('#eNotas').value.trim(), visitado:$('#eVis').checked,
       links:links.map(l => ({ t:l.t.trim(), u:l.u.trim() })).filter(l => l.u) });
     if(orig){ Object.assign(orig, p); tocar(orig); } else { p.pos = sigPos(); tocar(p); D.paradas.push(p); }
@@ -1378,7 +1613,7 @@ $('#fileImport').onchange = async e => {
     if(/^\s*[{[]/.test(txt)){
       const j = JSON.parse(txt); const arr = Array.isArray(j) ? j : j.paradas;
       if(!Array.isArray(arr)) throw 0;
-      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), evento:!!p.evento, hora:String(p.hora || ''), dur:String(p.dur || ''), gasto:!!p.gasto, monto:+p.monto || 0, cat:String(p.cat || ''), pago:String(p.pago || ''), presupuesto:!!p.presupuesto, montos:p.montos || null, nombres:p.nombres || null, gm:String(p.gm || ''), desde:String(p.desde || ''), links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
+      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), evento:!!p.evento, hora:String(p.hora || ''), dur:String(p.dur || ''), gasto:!!p.gasto, monto:+p.monto || 0, cat:String(p.cat || ''), pago:String(p.pago || ''), presupuesto:!!p.presupuesto, montos:p.montos || null, nombres:p.nombres || null, gm:String(p.gm || ''), desde:String(p.desde || ''), salida:String(p.salida || ''), litros:+p.litros || 0, odo:+p.odo || 0, fav:!!p.fav, tarea:!!p.tarea, diario:!!p.diario, estanque:+p.estanque || 0, rend:+p.rend || 0, links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
     } else {
       const filas = parseCSV(txt); const h = filas.shift().map(x => x.trim().toLowerCase());
       const col = n => h.findIndex(x => n.some(y => x.startsWith(y)));
@@ -1627,7 +1862,7 @@ function pintarViaje(){ $('#viajeN').textContent = viajeActual().nombre; documen
 function resumenViaje(id){
   let d = null, g = {}; try{ d = id === V.actual ? D : JSON.parse(localStorage.getItem('ra_datos' + sufijo(id))); }catch(e){}
   try{ g = id === V.actual ? G : (JSON.parse(localStorage.getItem('ra_grupo' + sufijo(id))) || {}); }catch(e){}
-  const ps = (d && d.paradas) || [], n = ps.filter(p => p.enRuta).length, l = ps.filter(p => !p.enRuta && !p.evento && !p.gasto && !p.presupuesto).length;
+  const ps = (d && d.paradas) || [], n = ps.filter(p => p.enRuta).length, l = ps.filter(p => !p.enRuta && !especial(p)).length;
   return [n + (n === 1 ? ' parada' : ' paradas'), l ? l + (l === 1 ? ' lugar' : ' lugares') : '', g.fileId ? 'compartido' : ''].filter(Boolean).join(' · ');
 }
 function cambiarViaje(id){ V.actual = id; guardarViajes(); location.replace(location.pathname); }
