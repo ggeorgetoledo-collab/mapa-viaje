@@ -395,7 +395,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 34 · 6-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 35 · 6-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -1085,7 +1085,14 @@ function editarPresupuesto(){
    Permiso aparte del de Drive: solo lectura de Gmail, con la cuenta que elijas. Los correos se leen en el teléfono;
    las compras quedan "por revisar" y solo pasan a Gastos cuando las incluyes. */
 const GM_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', GMTOK = 'ra_tok_gm', GMPEND = 'ra_gm_pend' + SUF, GMVISTO = 'ra_gm_vistos' + SUF;
-const BANCOS = [{ n:'BancoEstado', q:'from:notificaciones@correo.bancoestado.cl' }];
+// Remitentes: bancos, tarjetas y billeteras de Chile; se suman los que agregues en "Bancos y remitentes"
+const REMITENTES = ['bancoestado', 'bancochile', '"banco de chile"', 'edwards', 'santander', 'bci', 'scotiabank', 'itau', 'falabella', 'cmr', 'ripley', 'security', 'bice', 'consorcio', 'internacional', 'hsbc', 'coopeuch', 'tenpo', 'mach', 'mercadopago', '"mercado pago"', 'lider', 'cencosud', 'banco', 'tarjeta'];
+const remitentesExtra = () => (leerOpt('ra_gm_extra') || '').split(',').map(x => x.trim()).filter(Boolean);
+function consultaBancos(){
+  const de = REMITENTES.concat(remitentesExtra().map(x => /\s/.test(x) && !/^".*"$/.test(x) ? '"' + x + '"' : x)).join(' OR ');
+  return '(from:(' + de + ')) (subject:(compra OR cargo OR transaccion OR transacción OR comprobante OR pago OR pagaste OR transferencia OR notificacion OR notificación OR aviso OR movimiento OR "uso de tu tarjeta")) -subject:(oferta OR promocion OR promoción OR newsletter OR "estado de cuenta")';
+}
+const cabecera = (pl, n) => ((pl.headers || []).find(h => h.name.toLowerCase() === n) || {}).value || '';
 const gmTok = () => { try{ return JSON.parse(leerOpt(GMTOK)) || null; }catch(e){ return null; } };
 const gmOk = () => { const t = gmTok(); return !!(t && t.a && Date.now() < t.e - 60000); };
 const gmPend = () => { try{ return JSON.parse(leerOpt(GMPEND)) || []; }catch(e){ return []; } };
@@ -1123,12 +1130,54 @@ function textoCorreo(payload){
   return partes.join('\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
 }
 // "Se ha realizado compra e-commerce por $ 84.750 en SOMARCO WB LLANQUIHUE CL asociado a su tarjeta de Débito terminada en **** 8441 el día 05/12/2026 a las 11:39 hrs."
-function leerAviso(txt){
+/* ---------- lector de avisos de cobro: cualquier banco ----------
+   Primero intenta el formato exacto de BancoEstado; si no, un lector general que busca el monto,
+   el comercio o destinatario, la fecha y la hora con las frases típicas de los bancos chilenos. */
+const MESES_ES = { enero:1, febrero:2, marzo:3, abril:4, mayo:5, junio:6, julio:7, agosto:8, septiembre:9, setiembre:9, octubre:10, noviembre:11, diciembre:12, ene:1, feb:2, mar:3, abr:4, may:5, jun:6, jul:7, ago:8, sep:9, sept:9, oct:10, nov:11, dic:12 };
+const capitalizar = t => t.toLowerCase().replace(/(^|[\s(\/-])\S/g, c => c.toUpperCase());
+const limpiarComercio = t => capitalizar(t.replace(/\*+\s*\d{2,4}/g, ' ').replace(/\s+(CL|CHL|CHILE|SANTIAGO CL)$/i, '').replace(/[.,;:]+$/, '').replace(/\s+/g, ' ').trim()).slice(0, 60);
+function montoCLP(t){
+  // "$ 84.750" · "$84.750,00" · "CLP 12.990" · "$12990"
+  const n = t.replace(/\s/g, '');
+  if(/,\d{1,2}$/.test(n)) return +n.replace(/,\d{1,2}$/, '').replace(/\./g, '');
+  if(/\.\d{1,2}$/.test(n) && !/\.\d{3}/.test(n)) return Math.round(+n);
+  return +n.replace(/[.,]/g, '');
+}
+function leerAvisoBancoEstado(txt){
   const m = txt.match(/compra(?:\s+[\w-]+)?\s+por\s+\$\s*([\d.]+)\s+en\s+(.+?)\s+asociado a su tarjeta.*?el d[ií]a\s+(\d{2})\/(\d{2})\/(\d{4})(?:\s+a las\s+(\d{1,2}:\d{2}))?/i);
   if(!m) return null;
-  const com = m[2].replace(/\s+CL$/i, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
-  return { monto:+m[1].replace(/\./g, ''), comercio:com, fecha:m[5] + '-' + m[4] + '-' + m[3], hora:m[6] || '', web:/e-commerce/i.test(m[0]) };
+  return { monto:+m[1].replace(/\./g, ''), comercio:limpiarComercio(m[2]), fecha:m[5] + '-' + m[4] + '-' + m[3], hora:m[6] || '', web:/e-commerce/i.test(m[0]), tipo:'compra' };
 }
+function leerAvisoGeneral(txt, asunto, fechaCorreo){
+  const t = ' ' + txt.replace(/\s+/g, ' ') + ' ';
+  if(/(rechazad|no (?:fue|ha sido) aprobad|anulaci[oó]n|reversa|devoluci[oó]n|abono a tu cuenta|has recibido|te (?:han )?transferido|dep[oó]sito recibido)/i.test(t + asunto)) return null;
+  if(/(oferta|promoci[oó]n|descuento exclusivo|cup[oó]n|beneficio)/i.test(asunto) && !/compra|cargo|transacci/i.test(asunto)) return null;
+  // Monto: primero cerca de palabras clave, si no el primer $ del correo
+  const mm = t.match(/(?:monto|por un (?:monto|valor) de|por|total|cargo de|valor|importe|pagado|compra de)\s*:?\s*(?:CLP|\$|CL\$)\s*([\d.,]+)/i) || t.match(/(?:CLP|CL\$|\$)\s*([\d]{1,3}(?:\.\d{3})+(?:,\d{1,2})?|\d{3,}(?:,\d{1,2})?)/);
+  if(!mm) return null;
+  const monto = montoCLP(mm[1]); if(!monto || monto < 10 || monto > 50000000) return null;
+  const esTransf = /transferencia|transferiste|has transferido/i.test(t + asunto);
+  // Comercio o destinatario
+  let com = '';
+  const pats = esTransf
+    ? [/(?:destinatario|nombre del destinatario|a nombre de|para)\s*:?\s*([A-Za-zÁÉÍÓÚÑáéíóúñ][\wÁÉÍÓÚÑáéíóúñ .&'-]{2,50}?)(?=\s+(?:rut|banco|cuenta|tipo|monto|n[°º]|el d[ií]a|fecha|con)\b|[,.;]|\s{2})/i,
+       /transferencia(?: de fondos)? (?:a|para) ([A-Za-zÁÉÍÓÚÑáéíóúñ][\wÁÉÍÓÚÑáéíóúñ .&'-]{2,50}?)(?=\s+(?:rut|banco|cuenta|por|el)\b|[,.;])/i]
+    : [/(?:comercio|establecimiento|lugar|descripci[oó]n|detalle)\s*:?\s*([A-Z0-9*][\w*ÁÉÍÓÚÑáéíóúñ .&'\/-]{2,60}?)(?=\s+(?:fecha|hora|monto|cuotas|tarjeta|n[°º]|el d[ií]a|con)\b|\s{2}|[;|]|$)/i,
+       /\ben\s+([A-Z0-9*][A-Z0-9*ÁÉÍÓÚÑ .&'\/-]{2,60}?)(?=\s+(?:asociad|con (?:su|tu) tarjeta|el d[ií]a|a las|por|fecha|cuotas)\b|\s+el\s+\d|[,.;]|\s{2}|$)/,
+       /(?:pagaste|pago de|pagado)\s+(?:CLP|\$)?\s*[\d.,]*\s+a\s+([A-Za-zÁÉÍÓÚÑáéíóúñ0-9][\w*ÁÉÍÓÚÑáéíóúñ .&'\/-]{2,50}?)(?=[,.;]|\s+(?:el|con|fecha)\b)/i,
+       /\ben\s+([A-Za-z0-9*][\w*ÁÉÍÓÚÑáéíóúñ .&'\/-]{2,50}?)(?=\s+(?:asociad|con (?:su|tu) tarjeta|el d[ií]a|a las|fecha)\b|\s+el\s+\d|[,.;])/i];
+  for(const p of pats){ const m = t.match(p); if(m && !/^\$|^\d+$/.test(m[1].trim())){ com = m[1]; break; } }
+  com = com ? limpiarComercio(com) : (esTransf ? 'Transferencia' : capitalizar((asunto || 'Cobro').replace(/^(re|fwd?):\s*/i, '').slice(0, 50)));
+  // Fecha: 05/12/2026 · 05-12-2026 · 2026-12-05 · 5 de diciembre de 2026 · 05 dic 2026
+  let fecha = '', f;
+  if((f = t.match(/\b(\d{1,2})[\/-](\d{1,2})[\/-](\d{4}|\d{2})\b/))) fecha = (f[3].length === 2 ? '20' + f[3] : f[3]) + '-' + f[2].padStart(2, '0') + '-' + f[1].padStart(2, '0');
+  else if((f = t.match(/\b(\d{4})-(\d{2})-(\d{2})\b/))) fecha = f[1] + '-' + f[2] + '-' + f[3];
+  else if((f = t.match(/\b(\d{1,2})\s+(?:de\s+)?([a-záéíóú]{3,10})\.?(?:\s+(?:de\s+|del\s+)?(\d{4}))?/i)) && MESES_ES[f[2].toLowerCase()]) fecha = (f[3] || String(new Date(fechaCorreo).getFullYear())) + '-' + String(MESES_ES[f[2].toLowerCase()]).padStart(2, '0') + '-' + f[1].padStart(2, '0');
+  if(!fecha || isNaN(new Date(fecha + 'T12:00:00'))){ const d = new Date(fechaCorreo || Date.now()); fecha = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); }
+  const h = t.match(/\b([01]?\d|2[0-3]):([0-5]\d)(?::[0-5]\d)?\s*(?:hrs?\.?|horas)?/i);
+  return { monto, comercio:com, fecha, hora:h ? h[1].padStart(2, '0') + ':' + h[2] : '', web:/e-?commerce|internet|en l[ií]nea|online|web/i.test(t), tipo:esTransf ? 'transferencia' : 'compra' };
+}
+function leerAviso(txt, asunto, fechaCorreo){ return leerAvisoBancoEstado(txt) || leerAvisoGeneral(txt, asunto || '', fechaCorreo); }
 const REGLAS = [
   ['bencina', /copec|shell|petrobras|aramco|enex|ypf|axion|esso|terpel|bencin|combustible/i],
   ['transporte', /somarco|naviera|transbord|barcaza|tabsa|austral broom|ferry|peaje|autopista|ruta 5|cruz del sur/i],
@@ -1151,16 +1200,19 @@ async function revisarCorreos(silencioso){
     const desde = (P && P.desde) || r0 || hoyISO();
     const vistos = gmVistos(), pend = gmPend(), ya = new Set(pend.map(x => x.id).concat(gastos().map(g => g.gm).filter(Boolean)));
     let nuevos = 0, raros = 0;
-    for(const b of BANCOS){
+    {
       let token = '', vueltas = 0;
       do{
-        const l = await gmGet('messages?maxResults=100&q=' + encodeURIComponent(b.q + ' after:' + desde.replace(/-/g, '/')) + (token ? '&pageToken=' + token : ''));
+        const l = await gmGet('messages?maxResults=100&q=' + encodeURIComponent(consultaBancos() + ' after:' + desde.replace(/-/g, '/')) + (token ? '&pageToken=' + token : ''));
         for(const m of (l.messages || [])){
           if(vistos.has(m.id) || ya.has(m.id)) continue;
           const full = await gmGet('messages/' + m.id + '?format=full');
-          const a = leerAviso(textoCorreo(full.payload));
+          const de = cabecera(full.payload, 'from'), asunto = cabecera(full.payload, 'subject');
+          const a = leerAviso(textoCorreo(full.payload), asunto, +full.internalDate || Date.now());
           if(!a){ raros++; marcarVisto([m.id]); continue; }
-          pend.push(Object.assign(a, { id:m.id, banco:b.n, cat:adivinarCat(a.comercio), grupo:paradaPorFecha(a.fecha) })); nuevos++;
+          if(pend.some(x => x.monto === a.monto && x.fecha === a.fecha && x.comercio === a.comercio)){ marcarVisto([m.id]); continue; }
+          const banco = (de.match(/^\s*"?([^"<]+?)"?\s*</) || [, de.replace(/@.*/, '')])[1].trim().slice(0, 40) || 'Banco';
+          pend.push(Object.assign(a, { id:m.id, banco, cat:a.tipo === 'transferencia' ? adivinarCat(a.comercio + ' ' + asunto) : adivinarCat(a.comercio), grupo:paradaPorFecha(a.fecha) })); nuevos++;
         }
         token = l.nextPageToken || ''; vueltas++;
       } while(token && vueltas < 5);
@@ -1168,26 +1220,28 @@ async function revisarCorreos(silencioso){
     pend.sort((x, y) => (y.fecha + y.hora).localeCompare(x.fecha + x.hora)); guardarPend(pend);
     gmEstado.at = Date.now(); escribirOpt('ra_gm_at' + SUF, String(gmEstado.at));
     gmEstado.msg = nuevos ? nuevos + (nuevos === 1 ? ' compra nueva por revisar' : ' compras nuevas por revisar') : (silencioso ? '' : 'No hay compras nuevas desde el ' + new Date(desde + 'T12:00:00').toLocaleDateString('es-CL') + '.');
-    if(raros) gmEstado.msg += (gmEstado.msg ? ' ' : '') + raros + ' aviso(s) del banco no eran compras o no los pude leer.';
+    if(raros) gmEstado.msg += (gmEstado.msg ? ' ' : '') + raros + (raros === 1 ? ' correo del banco no era un cobro o no lo pude leer.' : ' correos del banco no eran cobros o no los pude leer.');
   }catch(e){ gmEstado.msg = e.message; }
   gmEstado.corriendo = false; pintarGm();
 }
 function pintarGm(){
   const box = $('#gmBox'); if(!box) return;
   const pend = gmPend(), [n1, n2] = nombresViaje(), r = D.paradas.filter(x => x.enRuta), mail = leerOpt('ra_gm_email');
-  const fila = (x, i) => '<div class="gm-row" data-i="' + i + '"><div class="gm-top"><span class="lg-i" aria-hidden="true">' + (CATG[x.cat] || CATG.otros)[0] + '</span><div class="tx"><div class="lg-t">' + esc(x.comercio) + '</div><div class="lg-s">' + esc(new Date(x.fecha + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'short', day:'numeric', month:'short' }) + (x.hora ? ' · ' + x.hora : '') + (x.web ? ' · en línea' : '')) + '</div></div><b class="gs-m">' + clp(x.monto) + '</b></div>' +
+  const fila = (x, i) => '<div class="gm-row" data-i="' + i + '"><div class="gm-top"><span class="lg-i" aria-hidden="true">' + (CATG[x.cat] || CATG.otros)[0] + '</span><div class="tx"><div class="lg-t">' + esc(x.comercio) + '</div><div class="lg-s">' + esc([new Date(x.fecha + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'short', day:'numeric', month:'short' }) + (x.hora ? ' ' + x.hora : ''), x.tipo === 'transferencia' ? 'transferencia' : (x.web ? 'en línea' : ''), x.banco].filter(Boolean).join(' · ')) + '</div></div><b class="gs-m">' + clp(x.monto) + '</b></div>' +
     '<div class="gm-sel"><select data-k="cat" aria-label="Categoría">' + Object.keys(CATG).map(k => '<option value="' + k + '"' + (k === x.cat ? ' selected' : '') + '>' + CATG[k][0] + ' ' + CATG[k][1] + '</option>').join('') + '</select>' +
     '<select data-k="grupo" aria-label="Parada"><option value="">Sin parada</option>' + r.map((s, k) => '<option value="' + esc(s.id) + '"' + (s.id === x.grupo ? ' selected' : '') + '>' + (k + 1) + '. ' + esc(s.nombre) + '</option>').join('') + '</select></div>' +
     '<div class="gm-acc"><button class="btn sm" type="button" data-gm="no">Descartar</button><button class="btn sm primary" type="button" data-gm="si">Incluir</button></div></div>';
   box.innerHTML = '<div class="card-head"><h2 style="margin:0">Compras del correo</h2><button class="btn sm" type="button" id="gmRev"' + (gmEstado.corriendo ? ' disabled' : '') + '>' + (gmEstado.corriendo ? 'Revisando…' : gmOk() || mail ? 'Revisar correos' : 'Conectar Gmail') + '</button></div>' +
-    '<p class="dim small" style="margin:-4px 0 8px">' + (mail ? 'Avisos de BancoEstado en ' + esc(mail) + '. ' : 'Lee los avisos de compra de BancoEstado de tu Gmail. ') + 'Cada compra la incluyes o la descartas tú; lo que pagas aquí queda como pagado por ' + esc(n1) + '.</p>' +
+    '<p class="dim small" style="margin:-4px 0 8px">' + (mail ? 'Avisos de cobro de tus bancos en ' + esc(mail) + '. ' : 'Lee los avisos de compra, cargo y transferencia de cualquier banco en tu Gmail. ') + 'Cada cobro lo incluyes o lo descartas tú; lo que incluyes queda como pagado por ' + esc(n1) + '.</p>' +
     (gmEstado.msg ? '<div class="note' + (/Falta|venció|no dio|Error|No se/.test(gmEstado.msg) ? ' warn' : '') + '">' + esc(gmEstado.msg) + '</div>' : '') +
     (pend.length ? '<button class="btn primary" type="button" id="gmTodas" style="width:100%;margin:4px 0 6px">Incluir todas (' + pend.length + ' · ' + clp(pend.reduce((a, x) => a + x.monto, 0)) + ')</button>' + pend.map(fila).join('') : '') +
+    '<details class="small" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Bancos y remitentes</summary><p class="dim" style="margin:6px 0">Ya reconoce BancoEstado, Banco de Chile, Santander, BCI, Scotiabank, Itaú, Falabella, Ripley, Security, BICE, Coopeuch, Tenpo, MACH, Mercado Pago y otros. Si tu banco no aparece, agrega una palabra de su correo de remitente (por ejemplo <code>avisos@mibanco.cl</code> o <code>mibanco</code>), separadas por coma:</p><div class="toolbar"><input id="gmExtra" value="' + esc(remitentesExtra().join(', ')) + '" placeholder="mibanco, notificaciones@otro.cl" style="flex:1 1 180px"><button class="btn sm" type="button" id="gmExtraOk">Guardar</button></div></details>' +
     '<details class="small" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Cómo activarlo (una vez)</summary><ol style="padding-left:20px;margin:6px 0 0">' +
     '<li>En console.cloud.google.com, en el proyecto de Gestión Sindical, entra a <i>APIs y servicios → Biblioteca</i> y habilita <b>Gmail API</b>.</li>' +
     '<li>En <i>Pantalla de consentimiento de OAuth → Permisos</i>, agrega <code>gmail.readonly</code>, y en <i>Usuarios de prueba</i> agrega el correo donde te llegan los avisos.</li>' +
     '<li>Vuelve aquí y toca <b>Conectar Gmail</b>. Google dirá que la app no está verificada: es tu app, toca Continuar.</li></ol></details>';
   $('#gmRev').onclick = () => revisarCorreos(false);
+  $('#gmExtraOk').onclick = () => { escribirOpt('ra_gm_extra', $('#gmExtra').value); toast('Remitentes guardados', 'ok'); };
   const incluir = xs => {
     xs.forEach(x => { const g = nuevaParada({ gasto:true, enRuta:false, tipo:'otro', monto:x.monto, cat:x.cat, nombre:x.comercio, fecha:x.fecha, grupo:x.grupo, pago:n1, gm:x.id, notas:x.banco + (x.hora ? ' · ' + x.hora : ''), pos:sigPos() }); tocar(g); D.paradas.push(g); });
     marcarVisto(xs.map(x => x.id)); guardarPend(gmPend().filter(p => !xs.some(x => x.id === p.id)));

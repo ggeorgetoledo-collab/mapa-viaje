@@ -1,4 +1,4 @@
-const APP = 'ruta-austral-app-v34';
+const APP = 'ruta-austral-app-v35';
 const TILES = 'ruta-austral-mapa-v1';
 const ASSETS = ['./', './index.html', './manifest.json', './icon-192.png', './icon-512.png'];
 
