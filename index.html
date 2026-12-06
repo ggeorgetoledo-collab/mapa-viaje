@@ -268,6 +268,13 @@ textarea{ min-height:100px; resize:vertical; }
 .cats-g input{ position:absolute; opacity:0; pointer-events:none; }
 .cats-g label:has(input:checked){ background:var(--senal); border-color:var(--senal); color:#fff; }
 .cats-g label:has(input:focus-visible){ outline:3px solid var(--baker); outline-offset:2px; }
+.gm-row{ padding:10px 0; border-top:1px solid var(--border); }
+.gm-row:first-of-type{ border-top:none; }
+.gm-top{ display:flex; gap:10px; align-items:flex-start; }
+.gm-top .tx{ flex:1; } .gm-sel{ display:flex; gap:6px; margin-top:8px; flex-wrap:wrap; }
+.gm-sel select{ width:auto; flex:1 1 140px; padding:6px 8px; font-size:.9rem; }
+.gm-acc{ display:flex; gap:6px; margin-top:8px; }
+.gm-acc .btn{ flex:1; }
 .monto{ font-size:1.6rem !important; font-weight:800; font-variant-numeric:tabular-nums; }
 @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
 </style>
@@ -314,6 +321,7 @@ textarea{ min-height:100px; resize:vertical; }
   <main>
     <div class="card" id="gResumen"></div>
     <div class="btn-row" style="margin-bottom:16px"><button class="btn primary" type="button" id="bGasto" style="flex:1">+ Gasto</button><button class="btn" type="button" id="bPres">Presupuesto</button></div>
+    <div class="card" id="gmBox"></div>
     <div id="gLista"></div>
     <div class="btn-row" style="margin-top:8px"><button class="btn sm" type="button" id="bGCsv">Exportar gastos (CSV)</button></div>
   </main>
@@ -346,7 +354,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 27 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 28 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -480,7 +488,7 @@ function ir(v){
   $('#bIr').classList.toggle('on', v === 'ir');
   $('#bGastos').classList.toggle('on', v === 'gastos');
   $('#bNuevo').classList.toggle('hidden', v !== 'inicio');
-  if(v === 'gastos') pintarGastos();
+  if(v === 'gastos'){ pintarGastos(); pintarGm(); if(gmOk() && navigator.onLine) revisarCorreos(true); }
   if(v === 'ir'){ $('#irQ').value = ''; pintarIr(); }
   $('#bMas').classList.toggle('on', v === 'mas' || v === 'grupo');
   if(v === 'grupo') pintarGrupo();
@@ -976,6 +984,7 @@ function editarPresupuesto(){
     '<label class="f span2">Total esperado (CLP)<input id="pTot" class="monto din" inputmode="numeric" value="' + num(P && P.monto) + '" placeholder="$0"></label>' +
     '<div class="span2 dim small">Por categoría (opcional). Si el total queda vacío, se usa la suma.</div>' +
     Object.keys(CATG).map(k => '<label class="f">' + CATG[k][0] + ' ' + CATG[k][1] + '<input class="din" data-k="' + k + '" inputmode="numeric" value="' + num(m[k]) + '" placeholder="$0"></label>').join('') +
+    '<label class="f span2">Inicio del viaje (desde aquí se leen las compras del correo)<input id="pDesde" type="date" value="' + esc((P && P.desde) || '') + '"></label>' +
     '<div class="span2 f" style="margin-top:6px">Quiénes viajan (para dividir mitad y mitad)</div>' +
     '<label class="f">Persona 1<input id="pN1" value="' + esc(n1) + '"></label><label class="f">Persona 2<input id="pN2" value="' + esc(n2) + '"></label>' +
     '</form>' +
@@ -987,9 +996,130 @@ function editarPresupuesto(){
     document.querySelectorAll('#fP [data-k]').forEach(i => { const v = +i.value.replace(/\D/g, ''); if(v){ montos[i.dataset.k] = v; suma += v; } });
     const tot = +$('#pTot').value.replace(/\D/g, '') || suma;
     const p = P || nuevaParada({ presupuesto:true, enRuta:false, tipo:'otro', nombre:'Presupuesto' });
-    Object.assign(p, { monto:tot, montos, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
+    Object.assign(p, { monto:tot, montos, desde:$('#pDesde').value, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
     tocar(p); if(!P){ p.pos = sigPos(); D.paradas.push(p); }
     guardar(); cerrarModal(); refrescar(); toast('Presupuesto guardado', 'ok');
+  });
+}
+
+/* ---------- compras desde Gmail (avisos de BancoEstado) ----------
+   Permiso aparte del de Drive: solo lectura de Gmail, con la cuenta que elijas. Los correos se leen en el teléfono;
+   las compras quedan "por revisar" y solo pasan a Gastos cuando las incluyes. */
+const GM_SCOPE = 'https://www.googleapis.com/auth/gmail.readonly', GMTOK = 'ra_tok_gm', GMPEND = 'ra_gm_pend', GMVISTO = 'ra_gm_vistos';
+const BANCOS = [{ n:'BancoEstado', q:'from:notificaciones@correo.bancoestado.cl' }];
+const gmTok = () => { try{ return JSON.parse(leerOpt(GMTOK)) || null; }catch(e){ return null; } };
+const gmOk = () => { const t = gmTok(); return !!(t && t.a && Date.now() < t.e - 60000); };
+const gmPend = () => { try{ return JSON.parse(leerOpt(GMPEND)) || []; }catch(e){ return []; } };
+const gmVistos = () => { try{ return new Set(JSON.parse(leerOpt(GMVISTO)) || []); }catch(e){ return new Set(); } };
+const guardarPend = a => escribirOpt(GMPEND, JSON.stringify(a));
+const marcarVisto = ids => { const v = gmVistos(); ids.forEach(i => v.add(i)); escribirOpt(GMVISTO, JSON.stringify([...v].slice(-2000))); };
+let gmEstado = { corriendo:false, msg:'', at:+(leerOpt('ra_gm_at') || 0) };
+function entrarGmail(){
+  if(!(window.google && google.accounts && google.accounts.oauth2)){ cargarGIS().catch(() => {}); return Promise.reject(new Error('Cargando Google… toca de nuevo en 2 segundos.')); }
+  const mail = leerOpt('ra_gm_email');
+  return new Promise((resolve, reject) => {
+    google.accounts.oauth2.initTokenClient({
+      client_id:CLIENT_ID, scope:GM_SCOPE,
+      callback: async r => {
+        if(r.error){ reject(new Error(r.error_description || r.error)); return; }
+        escribirOpt(GMTOK, JSON.stringify({ a:r.access_token, e:Date.now() + (Number(r.expires_in) || 3600) * 1000 }));
+        try{ const p = await gmGet('profile'); if(p.emailAddress) escribirOpt('ra_gm_email', p.emailAddress); }catch(e){}
+        resolve();
+      },
+      error_callback: err => reject(new Error(err && err.type === 'popup_closed' ? 'Se cerró la ventana de Google.' : 'No se pudo abrir la ventana de Google.'))
+    }).requestAccessToken({ prompt:mail ? '' : 'select_account', login_hint:mail || undefined });
+  });
+}
+async function gmGet(path){
+  const t = gmTok();
+  const r = await fetch('https://gmail.googleapis.com/gmail/v1/users/me/' + path, { headers:{ Authorization:'Bearer ' + (t && t.a) } });
+  if(r.status === 401){ escribirOpt(GMTOK, 'null'); throw new Error('El permiso de Gmail venció: toca Revisar correos.'); }
+  if(r.status === 403){ let m = ''; try{ m = (await r.json()).error.message; }catch(e){} throw new Error(/has not been used|disabled/i.test(m) ? 'Falta activar la API de Gmail en el proyecto de Google (mira “Cómo activarlo”).' : 'Google no dio acceso a Gmail: ' + m); }
+  if(!r.ok) throw new Error('Error de Gmail ' + r.status);
+  return r.json();
+}
+function textoCorreo(payload){
+  const partes = [], dec = d => { try{ const b = atob(d.replace(/-/g, '+').replace(/_/g, '/')); return new TextDecoder('utf-8').decode(Uint8Array.from(b, c => c.charCodeAt(0))); }catch(e){ return ''; } };
+  (function rec(p){ if(!p) return; if(p.body && p.body.data && /text\/(plain|html)/.test(p.mimeType || '')) partes.push(dec(p.body.data)); (p.parts || []).forEach(rec); })(payload);
+  return partes.join('\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/\s+/g, ' ').trim();
+}
+// "Se ha realizado compra e-commerce por $ 84.750 en SOMARCO WB LLANQUIHUE CL asociado a su tarjeta de Débito terminada en **** 8441 el día 05/12/2026 a las 11:39 hrs."
+function leerAviso(txt){
+  const m = txt.match(/compra(?:\s+[\w-]+)?\s+por\s+\$\s*([\d.]+)\s+en\s+(.+?)\s+asociado a su tarjeta.*?el d[ií]a\s+(\d{2})\/(\d{2})\/(\d{4})(?:\s+a las\s+(\d{1,2}:\d{2}))?/i);
+  if(!m) return null;
+  const com = m[2].replace(/\s+CL$/i, '').replace(/\s+/g, ' ').trim().toLowerCase().replace(/(^|\s)\S/g, c => c.toUpperCase());
+  return { monto:+m[1].replace(/\./g, ''), comercio:com, fecha:m[5] + '-' + m[4] + '-' + m[3], hora:m[6] || '', web:/e-commerce/i.test(m[0]) };
+}
+const REGLAS = [
+  ['bencina', /copec|shell|petrobras|aramco|enex|ypf|axion|esso|terpel|bencin|combustible/i],
+  ['transporte', /somarco|naviera|transbord|barcaza|tabsa|austral broom|ferry|peaje|autopista|ruta 5|cruz del sur/i],
+  ['aloja', /camping|hostal|hotel|caba[ñn]a|lodge|airbnb|booking|hospedaje|residencial|refugio/i],
+  ['comida', /unimarc|lider|líder|jumbo|santa isabel|tottus|acuenta|super|minimarket|almac|panader|restaur|caf[eé]|pizz|sushi|empanad|comida|food|bar\b|carnic/i],
+  ['paseos', /tour|kayak|rafting|entrada|parque|conaf|termas|museo|excursi|expedic|cabalgata|navegaci/i]
+];
+const adivinarCat = c => (REGLAS.find(r => r[1].test(c)) || ['otros'])[0];
+function paradaPorFecha(f){
+  const r = D.paradas.filter(x => x.enRuta && x.fecha && x.fecha <= f).sort((a, b) => b.fecha.localeCompare(a.fecha));
+  return (r[0] || siguiente() || {}).id || '';
+}
+async function revisarCorreos(silencioso){
+  if(gmEstado.corriendo) return;
+  if(!navigator.onLine){ gmEstado.msg = 'Sin conexión: revisa cuando tengas señal.'; pintarGm(); return; }
+  gmEstado.corriendo = true; gmEstado.msg = ''; pintarGm();
+  try{
+    if(!gmOk()){ if(silencioso) throw new Error(''); await cargarGIS(); await entrarGmail(); }
+    const P = presu(), r0 = D.paradas.filter(x => x.enRuta && x.fecha).map(x => x.fecha).sort()[0];
+    const desde = (P && P.desde) || r0 || hoyISO();
+    const vistos = gmVistos(), pend = gmPend(), ya = new Set(pend.map(x => x.id).concat(gastos().map(g => g.gm).filter(Boolean)));
+    let nuevos = 0, raros = 0;
+    for(const b of BANCOS){
+      let token = '', vueltas = 0;
+      do{
+        const l = await gmGet('messages?maxResults=100&q=' + encodeURIComponent(b.q + ' after:' + desde.replace(/-/g, '/')) + (token ? '&pageToken=' + token : ''));
+        for(const m of (l.messages || [])){
+          if(vistos.has(m.id) || ya.has(m.id)) continue;
+          const full = await gmGet('messages/' + m.id + '?format=full');
+          const a = leerAviso(textoCorreo(full.payload));
+          if(!a){ raros++; marcarVisto([m.id]); continue; }
+          pend.push(Object.assign(a, { id:m.id, banco:b.n, cat:adivinarCat(a.comercio), grupo:paradaPorFecha(a.fecha) })); nuevos++;
+        }
+        token = l.nextPageToken || ''; vueltas++;
+      } while(token && vueltas < 5);
+    }
+    pend.sort((x, y) => (y.fecha + y.hora).localeCompare(x.fecha + x.hora)); guardarPend(pend);
+    gmEstado.at = Date.now(); escribirOpt('ra_gm_at', String(gmEstado.at));
+    gmEstado.msg = nuevos ? nuevos + (nuevos === 1 ? ' compra nueva por revisar' : ' compras nuevas por revisar') : (silencioso ? '' : 'No hay compras nuevas desde el ' + new Date(desde + 'T12:00:00').toLocaleDateString('es-CL') + '.');
+    if(raros) gmEstado.msg += (gmEstado.msg ? ' ' : '') + raros + ' aviso(s) del banco no eran compras o no los pude leer.';
+  }catch(e){ gmEstado.msg = e.message; }
+  gmEstado.corriendo = false; pintarGm();
+}
+function pintarGm(){
+  const box = $('#gmBox'); if(!box) return;
+  const pend = gmPend(), [n1, n2] = nombresViaje(), r = D.paradas.filter(x => x.enRuta), mail = leerOpt('ra_gm_email');
+  const fila = (x, i) => '<div class="gm-row" data-i="' + i + '"><div class="gm-top"><span class="lg-i" aria-hidden="true">' + (CATG[x.cat] || CATG.otros)[0] + '</span><div class="tx"><div class="lg-t">' + esc(x.comercio) + '</div><div class="lg-s">' + esc(new Date(x.fecha + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'short', day:'numeric', month:'short' }) + (x.hora ? ' · ' + x.hora : '') + (x.web ? ' · en línea' : '')) + '</div></div><b class="gs-m">' + clp(x.monto) + '</b></div>' +
+    '<div class="gm-sel"><select data-k="cat" aria-label="Categoría">' + Object.keys(CATG).map(k => '<option value="' + k + '"' + (k === x.cat ? ' selected' : '') + '>' + CATG[k][0] + ' ' + CATG[k][1] + '</option>').join('') + '</select>' +
+    '<select data-k="grupo" aria-label="Parada"><option value="">Sin parada</option>' + r.map((s, k) => '<option value="' + esc(s.id) + '"' + (s.id === x.grupo ? ' selected' : '') + '>' + (k + 1) + '. ' + esc(s.nombre) + '</option>').join('') + '</select></div>' +
+    '<div class="gm-acc"><button class="btn sm" type="button" data-gm="no">Descartar</button><button class="btn sm primary" type="button" data-gm="si">Incluir</button></div></div>';
+  box.innerHTML = '<div class="card-head"><h2 style="margin:0">Compras del correo</h2><button class="btn sm" type="button" id="gmRev"' + (gmEstado.corriendo ? ' disabled' : '') + '>' + (gmEstado.corriendo ? 'Revisando…' : gmOk() || mail ? 'Revisar correos' : 'Conectar Gmail') + '</button></div>' +
+    '<p class="dim small" style="margin:-4px 0 8px">' + (mail ? 'Avisos de BancoEstado en ' + esc(mail) + '. ' : 'Lee los avisos de compra de BancoEstado de tu Gmail. ') + 'Cada compra la incluyes o la descartas tú; lo que pagas aquí queda como pagado por ' + esc(n1) + '.</p>' +
+    (gmEstado.msg ? '<div class="note' + (/Falta|venció|no dio|Error|No se/.test(gmEstado.msg) ? ' warn' : '') + '">' + esc(gmEstado.msg) + '</div>' : '') +
+    (pend.length ? '<button class="btn primary" type="button" id="gmTodas" style="width:100%;margin:4px 0 6px">Incluir todas (' + pend.length + ' · ' + clp(pend.reduce((a, x) => a + x.monto, 0)) + ')</button>' + pend.map(fila).join('') : '') +
+    '<details class="small" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Cómo activarlo (una vez)</summary><ol style="padding-left:20px;margin:6px 0 0">' +
+    '<li>En console.cloud.google.com, en el proyecto de Gestión Sindical, entra a <i>APIs y servicios → Biblioteca</i> y habilita <b>Gmail API</b>.</li>' +
+    '<li>En <i>Pantalla de consentimiento de OAuth → Permisos</i>, agrega <code>gmail.readonly</code>, y en <i>Usuarios de prueba</i> agrega el correo donde te llegan los avisos.</li>' +
+    '<li>Vuelve aquí y toca <b>Conectar Gmail</b>. Google dirá que la app no está verificada: es tu app, toca Continuar.</li></ol></details>';
+  $('#gmRev').onclick = () => revisarCorreos(false);
+  const incluir = xs => {
+    xs.forEach(x => { const g = nuevaParada({ gasto:true, enRuta:false, tipo:'otro', monto:x.monto, cat:x.cat, nombre:x.comercio, fecha:x.fecha, grupo:x.grupo, pago:n1, gm:x.id, notas:x.banco + (x.hora ? ' · ' + x.hora : ''), pos:sigPos() }); tocar(g); D.paradas.push(g); });
+    marcarVisto(xs.map(x => x.id)); guardarPend(gmPend().filter(p => !xs.some(x => x.id === p.id)));
+    guardar(); pintarGastos(); pintarGm(); toast((xs.length === 1 ? 'Gasto incluido: ' + clp(xs[0].monto) : xs.length + ' gastos incluidos'), 'ok');
+  };
+  if($('#gmTodas')) $('#gmTodas').onclick = () => incluir(gmPend());
+  box.querySelectorAll('.gm-row').forEach(row => {
+    const i = +row.dataset.i;
+    row.querySelectorAll('select').forEach(sel => sel.onchange = () => { const p = gmPend(); p[i][sel.dataset.k] = sel.value; guardarPend(p); if(sel.dataset.k === 'cat') pintarGm(); });
+    row.querySelector('[data-gm=si]').onclick = () => incluir([gmPend()[i]]);
+    row.querySelector('[data-gm=no]').onclick = () => { const p = gmPend(), x = p[i]; marcarVisto([x.id]); p.splice(i, 1); guardarPend(p); pintarGm(); toast('Descartada: ' + x.comercio, '', { t:'Deshacer', fn:() => { const q = gmPend(); q.push(x); const v = gmVistos(); v.delete(x.id); escribirOpt(GMVISTO, JSON.stringify([...v])); guardarPend(q); pintarGm(); } }); };
   });
 }
 
@@ -1193,7 +1323,7 @@ $('#fileImport').onchange = async e => {
     if(/^\s*[{[]/.test(txt)){
       const j = JSON.parse(txt); const arr = Array.isArray(j) ? j : j.paradas;
       if(!Array.isArray(arr)) throw 0;
-      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), evento:!!p.evento, hora:String(p.hora || ''), dur:String(p.dur || ''), gasto:!!p.gasto, monto:+p.monto || 0, cat:String(p.cat || ''), pago:String(p.pago || ''), presupuesto:!!p.presupuesto, montos:p.montos || null, nombres:p.nombres || null, links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
+      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), evento:!!p.evento, hora:String(p.hora || ''), dur:String(p.dur || ''), gasto:!!p.gasto, monto:+p.monto || 0, cat:String(p.cat || ''), pago:String(p.pago || ''), presupuesto:!!p.presupuesto, montos:p.montos || null, nombres:p.nombres || null, gm:String(p.gm || ''), desde:String(p.desde || ''), links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
     } else {
       const filas = parseCSV(txt); const h = filas.shift().map(x => x.trim().toLowerCase());
       const col = n => h.findIndex(x => n.some(y => x.startsWith(y)));
