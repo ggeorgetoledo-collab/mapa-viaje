@@ -395,7 +395,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 36 · 6-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 37 · 6-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -1237,18 +1237,21 @@ function pintarGm(){
     '<select data-k="grupo" aria-label="Parada"><option value="">Sin parada</option>' + r.map((s, k) => '<option value="' + esc(s.id) + '"' + (s.id === x.grupo ? ' selected' : '') + '>' + (k + 1) + '. ' + esc(s.nombre) + '</option>').join('') + '</select></div>' +
     '<div class="gm-acc"><button class="btn sm" type="button" data-gm="no">Descartar</button><button class="btn sm primary" type="button" data-gm="si">Incluir</button></div></div>';
   box.innerHTML = '<div class="card-head"><h2 style="margin:0">Compras del correo</h2><button class="btn sm" type="button" id="gmRev"' + (gmEstado.corriendo ? ' disabled' : '') + '>' + (gmEstado.corriendo ? 'Revisando…' : gmOk() || mail ? 'Revisar correos' : 'Conectar Gmail') + '</button></div>' +
-    '<p class="dim small" style="margin:-4px 0 8px">' + (mail ? 'Avisos de cobro de tus bancos en ' + esc(mail) + '. ' : 'Lee los avisos de compra, cargo y transferencia de cualquier banco en tu Gmail. ') + 'Cada cobro lo incluyes o lo descartas tú; lo que incluyes queda como pagado por ' + esc(n1) + '.</p>' +
+    '<p class="dim small" style="margin:-4px 0 8px">' + (mail ? 'Avisos de cobro de tus bancos en ' + esc(mail) + '. ' : 'Lee los avisos de compra, cargo y transferencia de cualquier banco en tu Gmail. ') + 'Cada cobro lo incluyes o lo descartas tú.</p>' +
+    '<label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:8px">Este correo es de<select id="gmQuien" style="width:auto">' + [n1, n2].map(n => '<option' + ((leerOpt('ra_gm_quien') || n1) === n ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
     (gmEstado.msg ? '<div class="note' + (/Falta|venció|no dio|Error|No se/.test(gmEstado.msg) ? ' warn' : '') + '">' + esc(gmEstado.msg) + '</div>' : '') +
     (pend.length ? '<button class="btn primary" type="button" id="gmTodas" style="width:100%;margin:4px 0 6px">Incluir todas (' + pend.length + ' · ' + clp(pend.reduce((a, x) => a + x.monto, 0)) + ')</button>' + pend.map(fila).join('') : '') +
     '<details class="small" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Bancos y remitentes</summary><p class="dim" style="margin:6px 0">Ya reconoce BancoEstado, Banco de Chile, Santander, BCI, Scotiabank, Itaú, Falabella, Ripley, Security, BICE, Coopeuch, Tenpo, MACH, Mercado Pago, Copec Pay y otros. Si tu banco no aparece, agrega una palabra de su correo de remitente (por ejemplo <code>avisos@mibanco.cl</code> o <code>mibanco</code>), separadas por coma:</p><div class="toolbar"><input id="gmExtra" value="' + esc(remitentesExtra().join(', ')) + '" placeholder="mibanco, notificaciones@otro.cl" style="flex:1 1 180px"><button class="btn sm" type="button" id="gmExtraOk">Guardar</button></div></details>' +
     '<details class="small" style="margin-top:8px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Cómo activarlo (una vez)</summary><ol style="padding-left:20px;margin:6px 0 0">' +
     '<li>En console.cloud.google.com, en el proyecto de Gestión Sindical, entra a <i>APIs y servicios → Biblioteca</i> y habilita <b>Gmail API</b>.</li>' +
-    '<li>En <i>Pantalla de consentimiento de OAuth → Permisos</i>, agrega <code>gmail.readonly</code>, y en <i>Usuarios de prueba</i> agrega el correo donde te llegan los avisos.</li>' +
+    '<li>En <i>Pantalla de consentimiento de OAuth → Permisos</i>, agrega <code>gmail.readonly</code>, y en <i>Usuarios de prueba</i> agrega el correo de cada persona que lo vaya a usar (el tuyo y el de quien viaja contigo).</li>' +
     '<li>Vuelve aquí y toca <b>Conectar Gmail</b>. Google dirá que la app no está verificada: es tu app, toca Continuar.</li></ol></details>';
   $('#gmRev').onclick = () => revisarCorreos(false);
+  $('#gmQuien').onchange = e => escribirOpt('ra_gm_quien', e.target.value);
   $('#gmExtraOk').onclick = () => { escribirOpt('ra_gm_extra', $('#gmExtra').value); toast('Remitentes guardados', 'ok'); };
   const incluir = xs => {
-    xs.forEach(x => { const g = nuevaParada({ gasto:true, enRuta:false, tipo:'otro', monto:x.monto, cat:x.cat, nombre:x.comercio, fecha:x.fecha, grupo:x.grupo, pago:n1, gm:x.id, notas:x.banco + (x.hora ? ' · ' + x.hora : ''), pos:sigPos() }); tocar(g); D.paradas.push(g); });
+    const quien = leerOpt('ra_gm_quien') || n1;
+    xs.forEach(x => { const g = nuevaParada({ gasto:true, enRuta:false, tipo:'otro', monto:x.monto, cat:x.cat, nombre:x.comercio, fecha:x.fecha, grupo:x.grupo, pago:quien, gm:x.id, notas:x.banco + (x.hora ? ' · ' + x.hora : ''), pos:sigPos() }); tocar(g); D.paradas.push(g); });
     marcarVisto(xs.map(x => x.id)); guardarPend(gmPend().filter(p => !xs.some(x => x.id === p.id)));
     guardar(); pintarGastos(); pintarGm(); toast((xs.length === 1 ? 'Gasto incluido: ' + clp(xs[0].monto) : xs.length + ' gastos incluidos'), 'ok');
   };
