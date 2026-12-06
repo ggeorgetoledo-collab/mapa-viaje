@@ -245,6 +245,30 @@ textarea{ min-height:100px; resize:vertical; }
 #barra button.nuevo{ background:#fff; color:#00553C; border-color:#fff; }
 #barra .in{ gap:6px; }
 #barra button:active{ filter:brightness(.92); }
+/* Botón flotante Lugar */
+.fab{ position:fixed; right:16px; bottom:calc(84px + env(safe-area-inset-bottom)); z-index:850; display:flex; align-items:center; gap:6px; height:52px; padding:0 20px 0 16px; border-radius:26px; border:none; background:var(--barcaza); color:#1C2421; font:inherit; font-weight:800; font-size:1rem; box-shadow:0 4px 14px rgba(0,0,0,.25); cursor:pointer; }
+.fab svg{ width:22px; height:22px; stroke:currentColor; fill:none; stroke-width:2.6; stroke-linecap:round; }
+#toasts{ bottom:calc(150px + env(safe-area-inset-bottom)); }
+/* Gastos */
+.g-tot{ display:flex; justify-content:space-between; align-items:flex-end; gap:10px; flex-wrap:wrap; }
+.g-num{ font-weight:800; font-size:clamp(1.8rem,8vw,2.4rem); line-height:1; font-variant-numeric:tabular-nums; }
+.g-de{ color:var(--dim); font-weight:600; }
+.barra-p{ height:10px; border-radius:5px; background:var(--bg); overflow:hidden; margin:12px 0 6px; }
+.barra-p i{ display:block; height:100%; background:var(--baker); border-radius:5px; }
+.barra-p.alto i{ background:var(--barcaza); } .barra-p.pasado i{ background:var(--bad); }
+.g-cat{ display:flex; align-items:center; gap:10px; padding:9px 0; border-top:1px solid var(--border); }
+.g-cat .tx{ flex:1; } .g-cat .barra-p{ height:6px; margin:5px 0 0; }
+.g-cat b{ font-variant-numeric:tabular-nums; }
+.g-dia{ font-size:.86rem; font-weight:700; color:var(--dim); margin:14px 0 6px; }
+.gs{ display:flex; align-items:center; gap:12px; width:100%; padding:11px 14px; border:none; border-bottom:1px solid var(--border); background:none; text-align:left; font:inherit; color:var(--text); cursor:pointer; }
+.gs:last-child{ border-bottom:none; }
+.gs .tx{ flex:1; } .gs-m{ font-weight:800; font-variant-numeric:tabular-nums; white-space:nowrap; }
+.cats-g{ display:flex; flex-wrap:wrap; gap:8px; }
+.cats-g label{ position:relative; display:flex; align-items:center; gap:6px; padding:7px 12px; border:1px solid var(--border); border-radius:999px; cursor:pointer; font-weight:700; font-size:.9rem; }
+.cats-g input{ position:absolute; opacity:0; pointer-events:none; }
+.cats-g label:has(input:checked){ background:var(--senal); border-color:var(--senal); color:#fff; }
+.cats-g label:has(input:focus-visible){ outline:3px solid var(--baker); outline-offset:2px; }
+.monto{ font-size:1.6rem !important; font-weight:800; font-variant-numeric:tabular-nums; }
 @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
 </style>
 </head>
@@ -286,6 +310,15 @@ textarea{ min-height:100px; resize:vertical; }
   </main>
 </section>
 
+<section id="v-gastos" class="hidden">
+  <main>
+    <div class="card" id="gResumen"></div>
+    <div class="btn-row" style="margin-bottom:16px"><button class="btn primary" type="button" id="bGasto" style="flex:1">+ Gasto</button><button class="btn" type="button" id="bPres">Presupuesto</button></div>
+    <div id="gLista"></div>
+    <div class="btn-row" style="margin-top:8px"><button class="btn sm" type="button" id="bGCsv">Exportar gastos (CSV)</button></div>
+  </main>
+</section>
+
 <section id="v-grupo" class="hidden">
   <main><div id="grupoBox"></div></main>
 </section>
@@ -313,7 +346,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 26 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 27 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -326,10 +359,11 @@ textarea{ min-height:100px; resize:vertical; }
     <button type="button" data-go="inicio" id="bInicio"><svg viewBox="0 0 24 24"><path d="M4 5h16M4 12h16M4 19h10"/></svg><span>Catálogo</span></button>
     <button type="button" data-go="ruta" id="bRuta"><svg viewBox="0 0 24 24"><circle cx="6" cy="5" r="2"/><circle cx="18" cy="19" r="2"/><path d="M8 5h6a3.5 3.5 0 0 1 0 7H10a3.5 3.5 0 0 0 0 7h6"/></svg><span>Ruta</span></button>
     <button type="button" data-go="ir" id="bIr"><svg viewBox="0 0 24 24"><path d="M12 2.5l7.5 18.5-7.5-4-7.5 4z"/></svg><span>Ir</span></button>
-    <button type="button" class="nuevo" id="bNuevo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg><span>Lugar</span></button>
+    <button type="button" data-go="gastos" id="bGastos"><svg viewBox="0 0 24 24"><rect x="3" y="6" width="18" height="13" rx="2"/><path d="M3 10h18M7 15h4"/></svg><span>Gastos</span></button>
     <button type="button" data-go="mas" id="bMas"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/></svg><span>Más</span></button>
   </div>
 </nav>
+<button type="button" class="fab" id="bNuevo"><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Lugar</button>
 <div id="toasts"></div>
 <div id="modalRoot"></div>
 
@@ -394,9 +428,11 @@ try{ navigator.storage && navigator.storage.persist && navigator.storage.persist
 
 const conCoord = p => p.lat != null && p.lng != null && !isNaN(p.lat) && !isNaN(p.lng);
 const rutaParadas = () => D.paradas.filter(p => p.enRuta && conCoord(p));
-const lugares = () => D.paradas.filter(p => !p.enRuta && !p.evento);
+const lugares = () => D.paradas.filter(p => !p.enRuta && !p.evento && !p.gasto && !p.presupuesto);
 // Eventos (ferry, reservas…): ítems con evento:true, fecha, hora y la parada en "grupo"
 const eventos = () => D.paradas.filter(p => p.evento);
+// Gastos (gasto:true, monto, cat, pago) y presupuesto (un ítem presupuesto:true): viajan igual que el resto al grupo de Drive
+const gastos = () => D.paradas.filter(p => p.gasto);
 /* Grupo de un lugar: la parada elegida a mano o, si no, la parada de la ruta más cercana (en línea recta).
    Si dos paradas están en el mismo punto (Cochrane ida y regreso) queda en la primera. */
 function grupoDe(p, r){
@@ -438,10 +474,13 @@ document.addEventListener('keydown', e => { if(e.key === 'Escape') cerrarModal()
 let vista = 'inicio';
 function ir(v){
   vista = v;
-  ['inicio','ruta','ir','grupo','mas'].forEach(x => $('#v-' + x).classList.toggle('hidden', x !== v));
+  ['inicio','ruta','ir','gastos','grupo','mas'].forEach(x => $('#v-' + x).classList.toggle('hidden', x !== v));
   $('#bInicio').classList.toggle('on', v === 'inicio');
   $('#bRuta').classList.toggle('on', v === 'ruta');
   $('#bIr').classList.toggle('on', v === 'ir');
+  $('#bGastos').classList.toggle('on', v === 'gastos');
+  $('#bNuevo').classList.toggle('hidden', v !== 'inicio');
+  if(v === 'gastos') pintarGastos();
   if(v === 'ir'){ $('#irQ').value = ''; pintarIr(); }
   $('#bMas').classList.toggle('on', v === 'mas' || v === 'grupo');
   if(v === 'grupo') pintarGrupo();
@@ -453,7 +492,7 @@ function ir(v){
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) ir(g.dataset.go); });
 $('#bNuevo').onclick = () => editar(null, null, { enRuta:false, tipo:'atractivo' });
 $('#btnNuevaParada').onclick = () => editar(null, null, { enRuta:true, tipo:'parada' });
-function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarLista(); if(vista === 'ir') pintarIr(); }
+function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarLista(); if(vista === 'ir') pintarIr(); if(vista === 'gastos') pintarGastos(); }
 
 /* ---------- catálogo ---------- */
 let tipoF = 'todo';
@@ -860,6 +899,100 @@ function editarEvento(id, paradaId){
   });
 }
 
+/* ---------- gastos y presupuesto ---------- */
+const CATG = { bencina:['⛽','Bencina'], aloja:['⛺','Camping y alojamiento'], comida:['🍴','Comida y super'], transporte:['⛴','Ferry y peajes'], paseos:['★','Paseos y entradas'], otros:['•','Otros'] };
+const clp = n => '$' + Math.round(+n || 0).toLocaleString('es-CL');
+const hoyISO = () => { const d = new Date(); return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0'); };
+function presu(){ return D.paradas.filter(p => p.presupuesto).sort((a, b) => b.u - a.u)[0] || null; }
+const nombresViaje = () => { const p = presu(); return (p && p.nombres && p.nombres.length === 2) ? p.nombres : ['Gonzalo', 'Sofi']; };
+function pintarGastos(){
+  const G2 = gastos(), P = presu(), tot = G2.reduce((a, g) => a + g.monto, 0), meta = P ? +P.monto || 0 : 0;
+  const porCat = {}; G2.forEach(g => porCat[g.cat] = (porCat[g.cat] || 0) + g.monto);
+  const pc = meta ? tot / meta : 0, clase = pc > 1 ? ' pasado' : pc > .85 ? ' alto' : '';
+  const [n1, n2] = nombresViaje(), pago = { [n1]:0, [n2]:0 }; G2.forEach(g => { if(g.pago in pago) pago[g.pago] += g.monto; });
+  const comp = G2.filter(g => g.pago in pago).reduce((a, g) => a + g.monto, 0), dif = pago[n1] - comp / 2;
+  const dias = new Set(G2.map(g => g.fecha).filter(Boolean)).size;
+  $('#gResumen').innerHTML = '<div class="g-tot"><div><div class="dim small" style="font-weight:700">Gastado</div><div class="g-num">' + clp(tot) + '</div></div>' +
+    (meta ? '<div style="text-align:right"><div class="g-de">de ' + clp(meta) + '</div><div style="font-weight:800;color:' + (pc > 1 ? 'var(--bad)' : 'var(--ok)') + '">' + (pc > 1 ? 'Te pasaste por ' + clp(tot - meta) : 'Quedan ' + clp(meta - tot)) + '</div></div>' : '<button class="btn sm" type="button" id="gPonerP">Poner presupuesto</button>') + '</div>' +
+    (meta ? '<div class="barra-p' + clase + '"><i style="width:' + Math.min(100, pc * 100).toFixed(1) + '%"></i></div><div class="dim tiny">' + Math.round(pc * 100) + '% del presupuesto' + (dias ? ' · ' + clp(tot / dias) + ' por día en ' + dias + (dias === 1 ? ' día' : ' días') : '') + '</div>' : '') +
+    Object.keys(CATG).filter(k => porCat[k] || (P && P.montos && +P.montos[k])).map(k => {
+      const m = P && P.montos ? +P.montos[k] || 0 : 0, v = porCat[k] || 0, q = m ? v / m : 0;
+      return '<div class="g-cat"><span class="lg-i" aria-hidden="true">' + CATG[k][0] + '</span><div class="tx"><div style="display:flex;justify-content:space-between;gap:8px"><span>' + CATG[k][1] + '</span><b>' + clp(v) + (m ? ' <span class="dim" style="font-weight:600">/ ' + clp(m) + '</span>' : '') + '</b></div>' + (m ? '<div class="barra-p' + (q > 1 ? ' pasado' : q > .85 ? ' alto' : '') + '"><i style="width:' + Math.min(100, q * 100).toFixed(1) + '%"></i></div>' : '') + '</div></div>';
+    }).join('') +
+    (comp ? '<div class="g-cat"><span class="lg-i" aria-hidden="true">⇄</span><div class="tx"><div>' + esc(n1) + ' pagó ' + clp(pago[n1]) + ' · ' + esc(n2) + ' pagó ' + clp(pago[n2]) + '</div><div class="dim small">' + (Math.abs(dif) < 1 ? 'Están a mano (mitad y mitad)' : esc(dif > 0 ? n2 : n1) + ' le debe ' + clp(Math.abs(dif)) + ' a ' + esc(dif > 0 ? n1 : n2) + ' para quedar mitad y mitad') + '</div></div></div>' : '');
+  if($('#gPonerP')) $('#gPonerP').onclick = editarPresupuesto;
+  // Lista por día
+  const ord = G2.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.u - a.u);
+  let html = '', dia = null;
+  ord.forEach(g => {
+    if(g.fecha !== dia){ if(dia !== null) html += '</div>'; dia = g.fecha; const t = G2.filter(x => x.fecha === dia).reduce((a, x) => a + x.monto, 0);
+      html += '<div class="g-dia">' + esc(dia ? new Date(dia + 'T12:00:00').toLocaleDateString('es-CL', { weekday:'long', day:'numeric', month:'long' }) : 'Sin fecha') + ' · ' + clp(t) + '</div><div class="lugares">'; }
+    const par = D.paradas.find(x => x.id === g.grupo && x.enRuta);
+    html += '<button type="button" class="gs" data-g="' + esc(g.id) + '"><span class="lg-i" aria-hidden="true">' + (CATG[g.cat] || CATG.otros)[0] + '</span><span class="tx"><span class="lg-t">' + esc(g.nombre || (CATG[g.cat] || CATG.otros)[1]) + '</span><br><span class="lg-s">' + esc([(CATG[g.cat] || CATG.otros)[1], par ? par.nombre : '', g.pago ? 'pagó ' + g.pago : ''].filter(Boolean).join(' · ')) + '</span></span><span class="gs-m">' + clp(g.monto) + '</span></button>';
+  });
+  if(dia !== null) html += '</div>';
+  $('#gLista').innerHTML = html || '<div class="empty">Aún no hay gastos. Toca “+ Gasto” para anotar el primero.</div>';
+}
+$('#gLista').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if(b) editarGasto(b.dataset.g); });
+$('#bGasto').onclick = () => editarGasto(null);
+$('#bPres').onclick = () => editarPresupuesto();
+$('#bGCsv').onclick = () => {
+  const filas = [['Fecha','Monto','Categoría','Detalle','Parada','Pagó']].concat(gastos().slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).map(g => { const par = D.paradas.find(x => x.id === g.grupo && x.enRuta); return [g.fecha, Math.round(g.monto), (CATG[g.cat] || CATG.otros)[1], g.nombre, par ? par.nombre : '', g.pago]; }));
+  descargar('gastos-ruta-austral-' + hoyISO() + '.csv', '﻿' + filas.map(f => f.map(csvCampo).join(',')).join('\n'), 'text/csv'); toast('CSV de gastos descargado', 'ok');
+};
+function editarGasto(id){
+  const orig = id ? D.paradas.find(x => x.id === id) : null;
+  const ult = gastos().sort((a, b) => b.u - a.u)[0];
+  const g = orig ? JSON.parse(JSON.stringify(orig)) : nuevaParada({ gasto:true, enRuta:false, tipo:'otro', monto:0, cat:'bencina', fecha:hoyISO(), grupo:(siguiente() || {}).id || '', pago:ult ? ult.pago : nombresViaje()[0] });
+  const r = D.paradas.filter(x => x.enRuta), [n1, n2] = nombresViaje();
+  modal('<div class="modal-head"><h2>' + (orig ? 'Editar gasto' : 'Nuevo gasto') + '</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<form id="fG" class="grid2">' +
+    '<label class="f span2">Monto (CLP)<input id="gMonto" class="monto" inputmode="numeric" required value="' + (g.monto ? Math.round(g.monto) : '') + '" placeholder="$0" autocomplete="off"></label>' +
+    '<div class="span2"><div class="f" style="margin-bottom:6px">Categoría</div><div class="cats-g">' + Object.keys(CATG).map(k => '<label><input type="radio" name="gCat" value="' + k + '"' + (k === g.cat ? ' checked' : '') + '>' + CATG[k][0] + ' ' + CATG[k][1] + '</label>').join('') + '</div></div>' +
+    '<label class="f span2">Detalle (opcional)<input id="gDet" value="' + esc(g.nombre) + '" placeholder="Ej: Copec Coyhaique, 30 L"></label>' +
+    '<label class="f">Fecha<input id="gFecha" type="date" value="' + esc(g.fecha) + '"></label>' +
+    '<label class="f">Pagó<select id="gPago">' + [n1, n2, ''].map(n => '<option value="' + esc(n) + '"' + (n === g.pago ? ' selected' : '') + '>' + (n ? esc(n) : 'Caja común / no importa') + '</option>').join('') + '</select></label>' +
+    '<label class="f span2">Parada<select id="gPar"><option value="">Sin parada</option>' + r.map((x, i) => '<option value="' + esc(x.id) + '"' + (x.id === g.grupo ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(x.nombre) + '</option>').join('') + '</select></label>' +
+    '</form>' +
+    '<div class="modal-foot">' + (orig ? '<button class="btn danger" type="button" id="gBorrar">Eliminar</button>' : '<span></span>') + '<div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="submit" form="fG">Guardar</button></div></div>');
+  const inp = $('#gMonto');
+  const fmt = () => { const n = inp.value.replace(/\D/g, ''); inp.value = n ? '$' + (+n).toLocaleString('es-CL') : ''; };
+  fmt(); inp.addEventListener('input', fmt);
+  if(!orig) setTimeout(() => inp.focus(), 50);
+  if(orig) $('#gBorrar').onclick = () => confirmar('Eliminar gasto', '¿Eliminar este gasto de ' + clp(orig.monto) + '?', 'Eliminar', () => { borrar(orig); guardar(); refrescar(); toast('Gasto eliminado', '', { t:'Deshacer', fn:() => { tocar(orig); D.paradas.push(orig); guardar(); refrescar(); } }); });
+  $('#fG').addEventListener('submit', e => {
+    e.preventDefault();
+    const monto = +inp.value.replace(/\D/g, ''); if(!monto){ inp.focus(); return; }
+    Object.assign(g, { monto, cat:(document.querySelector('input[name=gCat]:checked') || {}).value || 'otros', nombre:$('#gDet').value.trim(), fecha:$('#gFecha').value, pago:$('#gPago').value, grupo:$('#gPar').value });
+    if(orig){ Object.assign(orig, g); tocar(orig); } else { g.pos = sigPos(); tocar(g); D.paradas.push(g); }
+    guardar(); cerrarModal(); refrescar(); toast((orig ? 'Gasto actualizado: ' : 'Gasto anotado: ') + clp(monto), 'ok');
+  });
+}
+function editarPresupuesto(){
+  const P = presu(), [n1, n2] = nombresViaje(), m = (P && P.montos) || {};
+  const num = v => v ? '$' + Math.round(+v).toLocaleString('es-CL') : '';
+  modal('<div class="modal-head"><h2>Presupuesto del viaje</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<form id="fP" class="grid2">' +
+    '<label class="f span2">Total esperado (CLP)<input id="pTot" class="monto din" inputmode="numeric" value="' + num(P && P.monto) + '" placeholder="$0"></label>' +
+    '<div class="span2 dim small">Por categoría (opcional). Si el total queda vacío, se usa la suma.</div>' +
+    Object.keys(CATG).map(k => '<label class="f">' + CATG[k][0] + ' ' + CATG[k][1] + '<input class="din" data-k="' + k + '" inputmode="numeric" value="' + num(m[k]) + '" placeholder="$0"></label>').join('') +
+    '<div class="span2 f" style="margin-top:6px">Quiénes viajan (para dividir mitad y mitad)</div>' +
+    '<label class="f">Persona 1<input id="pN1" value="' + esc(n1) + '"></label><label class="f">Persona 2<input id="pN2" value="' + esc(n2) + '"></label>' +
+    '</form>' +
+    '<div class="modal-foot"><span></span><div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="submit" form="fP">Guardar</button></div></div>');
+  document.querySelectorAll('#fP .din').forEach(i => i.addEventListener('input', () => { const n = i.value.replace(/\D/g, ''); i.value = n ? '$' + (+n).toLocaleString('es-CL') : ''; }));
+  $('#fP').addEventListener('submit', e => {
+    e.preventDefault();
+    const montos = {}; let suma = 0;
+    document.querySelectorAll('#fP [data-k]').forEach(i => { const v = +i.value.replace(/\D/g, ''); if(v){ montos[i.dataset.k] = v; suma += v; } });
+    const tot = +$('#pTot').value.replace(/\D/g, '') || suma;
+    const p = P || nuevaParada({ presupuesto:true, enRuta:false, tipo:'otro', nombre:'Presupuesto' });
+    Object.assign(p, { monto:tot, montos, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
+    tocar(p); if(!P){ p.pos = sigPos(); D.paradas.push(p); }
+    guardar(); cerrarModal(); refrescar(); toast('Presupuesto guardado', 'ok');
+  });
+}
+
 /* ---------- ficha: de Ruta Austral hacia Maps, Waze o quien sea ---------- */
 function ver(id){
   const p = D.paradas.find(x => x.id === id); if(!p) return;
@@ -1060,7 +1193,7 @@ $('#fileImport').onchange = async e => {
     if(/^\s*[{[]/.test(txt)){
       const j = JSON.parse(txt); const arr = Array.isArray(j) ? j : j.paradas;
       if(!Array.isArray(arr)) throw 0;
-      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), evento:!!p.evento, hora:String(p.hora || ''), dur:String(p.dur || ''), links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
+      nuevas = arr.map(p => nuevaParada({ nombre:String(p.nombre || ''), lat:p.lat == null ? null : +p.lat, lng:p.lng == null ? null : +p.lng, tipo:TIPOS[p.tipo] ? p.tipo : 'parada', enRuta:p.enRuta !== false, fecha:String(p.fecha || ''), noches:String(p.noches || ''), camping:String(p.camping || ''), costo:String(p.costo || ''), notas:String(p.notas || ''), visitado:!!p.visitado, grupo:String(p.grupo || ''), evento:!!p.evento, hora:String(p.hora || ''), dur:String(p.dur || ''), gasto:!!p.gasto, monto:+p.monto || 0, cat:String(p.cat || ''), pago:String(p.pago || ''), presupuesto:!!p.presupuesto, montos:p.montos || null, nombres:p.nombres || null, links:Array.isArray(p.links) ? p.links.map(l => ({ t:String(l.t || ''), u:String(l.u || '') })).filter(l => l.u) : [] }));
     } else {
       const filas = parseCSV(txt); const h = filas.shift().map(x => x.trim().toLowerCase());
       const col = n => h.findIndex(x => n.some(y => x.startsWith(y)));
