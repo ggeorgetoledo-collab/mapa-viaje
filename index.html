@@ -354,7 +354,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 28 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 29 · 5-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -927,7 +927,7 @@ function pintarGastos(){
       const m = P && P.montos ? +P.montos[k] || 0 : 0, v = porCat[k] || 0, q = m ? v / m : 0;
       return '<div class="g-cat"><span class="lg-i" aria-hidden="true">' + CATG[k][0] + '</span><div class="tx"><div style="display:flex;justify-content:space-between;gap:8px"><span>' + CATG[k][1] + '</span><b>' + clp(v) + (m ? ' <span class="dim" style="font-weight:600">/ ' + clp(m) + '</span>' : '') + '</b></div>' + (m ? '<div class="barra-p' + (q > 1 ? ' pasado' : q > .85 ? ' alto' : '') + '"><i style="width:' + Math.min(100, q * 100).toFixed(1) + '%"></i></div>' : '') + '</div></div>';
     }).join('') +
-    (comp ? '<div class="g-cat"><span class="lg-i" aria-hidden="true">⇄</span><div class="tx"><div>' + esc(n1) + ' pagó ' + clp(pago[n1]) + ' · ' + esc(n2) + ' pagó ' + clp(pago[n2]) + '</div><div class="dim small">' + (Math.abs(dif) < 1 ? 'Están a mano (mitad y mitad)' : esc(dif > 0 ? n2 : n1) + ' le debe ' + clp(Math.abs(dif)) + ' a ' + esc(dif > 0 ? n1 : n2) + ' para quedar mitad y mitad') + '</div></div></div>' : '');
+    '';
   if($('#gPonerP')) $('#gPonerP').onclick = editarPresupuesto;
   // Lista por día
   const ord = G2.slice().sort((a, b) => (b.fecha || '').localeCompare(a.fecha || '') || b.u - a.u);
@@ -985,7 +985,7 @@ function editarPresupuesto(){
     '<div class="span2 dim small">Por categoría (opcional). Si el total queda vacío, se usa la suma.</div>' +
     Object.keys(CATG).map(k => '<label class="f">' + CATG[k][0] + ' ' + CATG[k][1] + '<input class="din" data-k="' + k + '" inputmode="numeric" value="' + num(m[k]) + '" placeholder="$0"></label>').join('') +
     '<label class="f span2">Inicio del viaje (desde aquí se leen las compras del correo)<input id="pDesde" type="date" value="' + esc((P && P.desde) || '') + '"></label>' +
-    '<div class="span2 f" style="margin-top:6px">Quiénes viajan (para dividir mitad y mitad)</div>' +
+    '<div class="span2 f" style="margin-top:6px">Quiénes viajan</div>' +
     '<label class="f">Persona 1<input id="pN1" value="' + esc(n1) + '"></label><label class="f">Persona 2<input id="pN2" value="' + esc(n2) + '"></label>' +
     '</form>' +
     '<div class="modal-foot"><span></span><div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="submit" form="fP">Guardar</button></div></div>');
