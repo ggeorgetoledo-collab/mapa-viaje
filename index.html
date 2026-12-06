@@ -354,7 +354,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 30 · 5-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 31 · 6-dic-2026 · catálogo sin mapa</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -406,6 +406,7 @@ function hav(a, b){ const R = 6371000, r = Math.PI/180; const dLa = (b[0]-a[0])*
 function leerOpt(k){ try{ return localStorage.getItem(k); }catch(e){ return null; } }
 function escribirOpt(k, v){ try{ localStorage.setItem(k, v); }catch(e){} }
 const GK = () => (leerOpt('ra_gkey') || '').trim();
+const esperar = ms => new Promise(r => setTimeout(r, ms));
 let miPos = null;
 const calcularRuta = () => {}, encuadrar = () => {};
 
@@ -1183,7 +1184,7 @@ function editar(id, centro, pre){
     '<label class="f">Tipo<select id="eTipo">' + Object.keys(TIPOS).map(k => '<option value="' + k + '"' + (k === p.tipo ? ' selected' : '') + '>' + TIPOS[k] + '</option>').join('') + '</select></label>' +
     '<label class="f">Fecha<input id="eFecha" type="date" value="' + esc(p.fecha) + '"></label>' +
     '<label class="check span2"><input type="checkbox" id="eRuta" ' + (p.enRuta ? 'checked' : '') + '> Es una parada de la ruta (forma un grupo y se numera)</label>' +
-    '<label class="f span2" id="eGrupoW">Grupo<select id="eGrupo"><option value="">Automático: la parada más cercana</option>' + rutaParadas().filter(s => s.id !== p.id).map((s, i) => '<option value="' + esc(s.id) + '"' + (p.grupo === s.id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(s.nombre) + '</option>').join('') + '</select></label>' +
+    '<label class="f span2" id="eGrupoW">Grupo<select id="eGrupo"><option value="">Automático: la parada más cercana</option>' + rutaParadas().filter(s => s.id !== p.id).map((s, i) => '<option value="' + esc(s.id) + '"' + (p.grupo === s.id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(s.nombre) + '</option>').join('') + '</select><span class="dim tiny" id="eGrupoHint" style="font-weight:600"></span></label>' +
     '<label class="f span2">Ubicación (coordenadas o link de Google Maps)<input id="eCoord" value="' + esc(coordTxt) + '" placeholder="-45.5729, -72.0678 o pega un link" inputmode="text"></label>' +
     '<div class="span2 btn-row"><button class="btn sm" type="button" id="eAqui">Usar mi ubicación</button><span class="dim tiny" id="eCoordMsg" style="align-self:center"></span></div>' +
     '<label class="f">Noches<input id="eNoches" type="number" min="0" step="1" value="' + esc(p.noches) + '"></label>' +
@@ -1203,6 +1204,15 @@ function editar(id, centro, pre){
   $('#eLinks').addEventListener('click', e => { const b = e.target.closest('[data-lx]'); if(b){ links.splice(+b.dataset.lx, 1); pintarLinks(); } });
   $('#eAddLink').onclick = () => { links.push({ t:'', u:'' }); pintarLinks(); const ins = $('#eLinks').querySelectorAll('[data-lu]'); ins[ins.length - 1].focus(); };
   const verGrupo = () => $('#eGrupoW').classList.toggle('hidden', $('#eRuta').checked);
+  const hintGrupo = () => {
+    const el = $('#eGrupoHint'); if(!el) return;
+    const c = leerCoords($('#eCoord').value), sel = $('#eGrupo').value, r = rutaParadas().filter(x => x.id !== p.id);
+    if(sel){ const s2 = r.find(x => x.id === sel); el.textContent = s2 && c ? 'Queda en ' + s2.nombre + ' (a ' + fmtKm(hav(c, [s2.lat, s2.lng])) + ')' : ''; return; }
+    if(!c){ el.textContent = 'Sin ubicación todavía: quedará en “Sin ubicación”.'; return; }
+    let best = null; r.forEach(x => { const d = hav(c, [x.lat, x.lng]); if(!best || d < best.d - 1) best = { x, d }; });
+    el.textContent = best ? 'Quedará en ' + best.x.nombre + ' (a ' + fmtKm(best.d) + ')' + (best.d > 60000 ? ' · está lejos de todas las paradas: revisa la ubicación' : '') : '';
+  };
+  setTimeout(hintGrupo, 0); $('#eGrupo').addEventListener('change', hintGrupo); $('#eCoord').addEventListener('input', hintGrupo);
   verGrupo(); $('#eRuta').onchange = verGrupo;
   $('#eTipo').onchange = e => { if(!orig){ $('#eRuta').checked = e.target.value === 'parada'; verGrupo(); } };
   $('#eCoord').addEventListener('input', () => { const c = leerCoords($('#eCoord').value); $('#eCoordMsg').textContent = $('#eCoord').value && !c ? 'No reconozco coordenadas en ese texto.' : (c ? 'Ubicación: ' + c[0].toFixed(5) + ', ' + c[1].toFixed(5) : ''); });
@@ -1247,22 +1257,33 @@ function recibirCompartido(){
   const enUrl = url.match(/\/place\/([^/@?]+)/);
   const nombre = (q.get('title') && !/^https?:/i.test(q.get('title')) ? q.get('title').trim() : lineas[0]) || (enUrl ? decodeURIComponent(enUrl[1].replace(/\+/g, ' ')) : '');
   const direccion = lineas.filter(l => l !== nombre).join(', ');
-  const c = leerCoords(todo);
+  const c = (q.get('geo') && leerCoords(q.get('geo'))) || leerCoords(todo);
   const pre = { nombre, notas:direccion, enRuta:false, tipo:/camping|camp\b|hostal|hostería|cabaña/i.test(todo) ? 'camping' : /copec|shell|petrobras|bencin|servicentro|aramco|ypf/i.test(todo) ? 'combustible' : /ferry|barcaza|transbordador/i.test(todo) ? 'ferry' : /restaur|caf[eé]|comida|picada|almac[eé]n|supermercado/i.test(todo) ? 'comida' : 'atractivo', links:url ? [{ t:/google|goo\.gl/i.test(url) ? 'Google Maps' : 'Link', u:url }] : [] };
   if(c){ pre.lat = c[0]; pre.lng = c[1]; }
   ir('catalogo');
   editar(null, null, pre);
   if(!$('#eRuta')) return;
-  if(c){ $('#eCoordMsg').textContent = 'Ubicación tomada del link.'; return; }
+  if(c){ $('#eCoordMsg').textContent = 'Ubicación exacta tomada de Google Maps.'; return; }
   const busca = [nombre, direccion].filter(Boolean).join(', ');
   if(!busca || !navigator.onLine){ $('#eCoordMsg').textContent = navigator.onLine ? 'Agrega la ubicación: usa tu GPS o pega coordenadas.' : 'Sin señal: agrega la ubicación con tu GPS o más tarde.'; return; }
   $('#eCoordMsg').textContent = 'Buscando la ubicación en OpenStreetMap…';
-  const intentar = async t => { const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=1&accept-language=es&countrycodes=cl,ar&q=' + encodeURIComponent(t)); const j = await r.json(); return j && j[0] ? [+(+j[0].lat).toFixed(6), +(+j[0].lon).toFixed(6)] : null; };
+  // Primero busca dentro de la zona del viaje (rectángulo de las paradas + margen); si no, en Chile/Argentina y se queda con lo más cercano a la ruta
+  const rp = rutaParadas(), vb = rp.length ? [Math.min(...rp.map(x => x.lng)) - 1, Math.max(...rp.map(x => x.lat)) + 1, Math.max(...rp.map(x => x.lng)) + 1, Math.min(...rp.map(x => x.lat)) - 1].map(v => v.toFixed(3)).join(',') : '';
+  const distRuta = pt => rp.length ? Math.min(...rp.map(x => hav(pt, [x.lat, x.lng]))) : 0;
+  const intentar = async t => {
+    for(const zona of (vb ? ['&viewbox=' + vb + '&bounded=1', ''] : [''])){
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=es&countrycodes=cl,ar' + zona + '&q=' + encodeURIComponent(t));
+      const j = (await r.json() || []).map(x => [+(+x.lat).toFixed(6), +(+x.lon).toFixed(6)]);
+      if(j.length){ j.sort((u, v) => distRuta(u) - distRuta(v)); return j[0]; }
+      if(zona) await esperar(1100);
+    }
+    return null;
+  };
   (async () => {
     let p = null;
     try{ p = await intentar(busca); if(!p && direccion){ await esperar(1100); p = await intentar(direccion); } if(!p && nombre && direccion){ await esperar(1100); p = await intentar(nombre); } }catch(e){}
     const inp = $('#eCoord'); if(!inp) return;
-    if(p && !inp.value.trim()){ inp.value = p[0] + ', ' + p[1]; $('#eCoordMsg').textContent = 'Ubicación aproximada según OpenStreetMap: revísala en el mapa después de guardar.'; }
+    if(p && !inp.value.trim()){ inp.value = p[0] + ', ' + p[1]; inp.dispatchEvent(new Event('input')); $('#eCoordMsg').textContent = 'Ubicación aproximada (OpenStreetMap, por nombre): revisa el grupo de abajo.'; }
     else if(!p) $('#eCoordMsg').textContent = 'No encontré la ubicación: usa tu GPS o pega coordenadas.';
   })();
 }
