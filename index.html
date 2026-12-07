@@ -409,7 +409,7 @@ textarea{ min-height:100px; resize:vertical; }
     <div class="card" id="mapasOff"></div>
     <div class="card">
       <h2>Guardar lugares desde Google Maps</h2>
-      <p class="dim small" style="margin:0">En Maps toca un lugar → <b>Compartir</b> → <b>Ruta Austral</b>. Se abre el formulario con el nombre, la dirección y el link; la ubicación sale del link o se busca en OpenStreetMap. El lugar queda en el grupo de la parada más cercana.</p>
+      <p class="dim small" style="margin:0">En Maps toca un lugar → <b>Compartir</b> → <b>Ruta Austral</b>. Se abre el formulario con el nombre, la dirección, el teléfono (si viene o está en OpenStreetMap) y el link; la ubicación sale del link o se busca en OpenStreetMap. El lugar queda en el grupo de la parada más cercana.</p>
     </div>
     <div class="card">
       <h2>Respaldo</h2>
@@ -425,7 +425,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 39 · 6-dic-2026 · catálogo sin mapa</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 40 · 7-dic-2026 · teléfono de contacto</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -506,13 +506,36 @@ const calcularRuta = () => {}, encuadrar = () => {};
 /* ---------- datos ----------
    Mismo formato que antes: una lista de "paradas". Las de la ruta (enRuta) forman los grupos;
    el resto son lugares del catálogo. "grupo" guarda una parada elegida a mano; vacío = la más cercana. */
-function nuevaParada(o){ return Object.assign({ id:uid(), nombre:'', lat:null, lng:null, tipo:'parada', enRuta:true, grupo:'', fecha:'', noches:'', camping:'', costo:'', notas:'', links:[], visitado:false, pos:0, u:Date.now() }, o || {}); }
+function nuevaParada(o){ return Object.assign({ id:uid(), nombre:'', lat:null, lng:null, tipo:'parada', enRuta:true, grupo:'', fecha:'', noches:'', camping:'', tel:'', costo:'', notas:'', links:[], visitado:false, pos:0, u:Date.now() }, o || {}); }
 function semilla(){ return { v:2, borradas:{}, paradas: SEMILLA.map((s, i) => nuevaParada({ nombre:s[0], lat:s[1], lng:s[2], notas:s[3], pos:i, u:0 })) }; }
 let D;
 try{ D = JSON.parse(localStorage.getItem(KEY)); }catch(e){ D = null; }
 if(!D || !Array.isArray(D.paradas)) D = SUF ? { v:2, borradas:{}, paradas:[] } : semilla();
 D.borradas = D.borradas || {};
-D.paradas.forEach((p, i) => { if(p.pos == null) p.pos = i; if(p.u == null) p.u = 0; if(!Array.isArray(p.links)) p.links = []; });
+D.paradas.forEach((p, i) => { if(p.pos == null) p.pos = i; if(p.u == null) p.u = 0; if(!Array.isArray(p.links)) p.links = []; telDesdeNotas(p); });
+/* Teléfono de contacto: campo propio. Los lugares antiguos lo traían como "Teléfono: …" en las notas: se mueve al campo
+   (sin cambiar la marca de edición, así ambos teléfonos del grupo hacen lo mismo y no hay conflicto). */
+function telDesdeNotas(p){
+  if(p.tel || !p.notas) return;
+  const m = String(p.notas).match(/^\s*(?:tel[eé]fono|tel\.?|fono|whatsapp)\s*:?\s*(\+?[\d\s().-]{7,})\s*$/im);
+  if(m){ p.tel = m[1].trim(); p.notas = p.notas.replace(m[0], '').replace(/\n{2,}/g, '\n').trim(); }
+}
+// Un número que se puede marcar: deja + y dígitos; los móviles chilenos de 9 dígitos reciben +56
+function telMarcar(t){
+  let d = String(t || '').replace(/[^\d+]/g, '').replace(/(?!^)\+/g, '');
+  if(!d) return '';
+  if(!d.startsWith('+')){ if(/^0?9\d{8}$/.test(d)) d = '+56' + d.replace(/^0/, ''); else if(/^56\d{9}$/.test(d)) d = '+' + d; }
+  return d;
+}
+// WhatsApp solo con número internacional completo (o móvil chileno)
+function telWhatsapp(t){ const d = telMarcar(t); return /^\+\d{10,15}$/.test(d) ? 'https://wa.me/' + d.slice(1) : ''; }
+// ¿Esta línea de texto compartido es un teléfono? (8 a 15 dígitos, sin letras salvo "Teléfono:")
+function esLineaTel(l){
+  const m = String(l).match(/^(?:tel[eé]fono|tel\.?|fono|whatsapp|cel(?:ular)?)?\s*:?\s*(\+?[\d\s().-]+)$/i);
+  if(!m) return '';
+  const n = m[1].replace(/\D/g, '').length;
+  return n >= 8 && n <= 15 ? m[1].trim() : '';
+}
 const tocar = p => { p.u = Date.now(); delete D.borradas[p.id]; };
 const ordenar = () => D.paradas.sort((a, b) => a.pos - b.pos || (a.id < b.id ? -1 : 1));
 const sigPos = () => D.paradas.reduce((m, p) => Math.max(m, p.pos), -1) + 1;
@@ -842,7 +865,7 @@ async function consultarOverpass(o, radio){
     const k = cat + nombre + lat.toFixed(3) + lng.toFixed(3); if(vistos.has(k)) return null; vistos.add(k);
     const web = t.website || t['contact:website'] || t.url || '';
     return { n:nombre, cat, lat:+lat.toFixed(6), lng:+lng.toFixed(6), d:Math.round(hav([o.lat, o.lng], [lat, lng])),
-      h:t.opening_hours || '', tel:t.phone || t['contact:phone'] || '', web, sub:t.cuisine || t.protection_title || (cat === 'bencina' ? '' : t.brand) || '',
+      h:t.opening_hours || '', tel:t.phone || t['contact:phone'] || t['contact:mobile'] || t.mobile || '', web, sub:t.cuisine || t.protection_title || (cat === 'bencina' ? '' : t.brand) || '',
       osm:'https://www.openstreetmap.org/' + e.type + '/' + e.id };
   }).filter(Boolean).sort((x, y) => x.d - y.d);
   res.parcial = rl.status === 'rejected' ? 'No pude traer restaurantes, bencina ni campings; muestro solo parques.' : rp.status === 'rejected' ? 'No pude traer los parques; muestro el resto.' : '';
@@ -910,7 +933,7 @@ function pintarBC(){
   document.querySelectorAll('.bc-g').forEach(btn => btn.onclick = () => {
     const x = b.res[+btn.dataset.i];
     const links = [{ t:'OpenStreetMap', u:x.osm }]; if(x.web) links.unshift({ t:'Sitio web', u:x.web });
-    const p = nuevaParada({ nombre:x.n, lat:x.lat, lng:x.lng, tipo:CATS[x.cat].tipo, enRuta:false, grupo:'', notas:[x.sub, x.h ? 'Horario: ' + x.h : '', x.tel ? 'Teléfono: ' + x.tel : ''].filter(Boolean).join('\n'), links, pos:sigPos() });
+    const p = nuevaParada({ nombre:x.n, lat:x.lat, lng:x.lng, tipo:CATS[x.cat].tipo, enRuta:false, grupo:'', tel:x.tel || '', notas:[x.sub, x.h ? 'Horario: ' + x.h : ''].filter(Boolean).join('\n'), links, pos:sigPos() });
     tocar(p); D.paradas.push(p); guardar(); refrescar();
     const g = grupoDe(p); toast('Guardado en el grupo ' + (g ? g.s.nombre : b.s.nombre), 'ok');
     pintarBC();
@@ -1621,6 +1644,7 @@ function ver(id){
     (p.enRuta ? '<button type="button" class="st-fechas' + (p.fecha ? '' : ' vacia') + '" id="vFechas" style="margin:0 0 8px">📅 ' + esc(rangoParada(p) || 'Poner llegada y partida') + '</button>' : '') +
     '<div class="hub-ks">' + [p.enRuta ? '' : fmtFecha(p.fecha), p.costo ? '$' + Number(p.costo).toLocaleString('es-CL') : ''].filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
     (p.camping ? '<h3>Camping / alojamiento</h3><p style="margin:0">' + esc(p.camping) + '</p>' : '') +
+    (p.tel ? '<h3>Teléfono</h3><div class="btn-row" style="align-items:center"><a class="btn primary sm" href="tel:' + esc(telMarcar(p.tel)) + '">📞 Llamar ' + esc(p.tel) + '</a>' + (telWhatsapp(p.tel) ? '<a class="btn sm" href="' + esc(telWhatsapp(p.tel)) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>' : '') +
     '<h3>Notas</h3>' + (p.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(p.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas todavía.</p>') +
     (p.links.length ? '<h3>Links</h3><div class="links-ver">' + p.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
     '<div class="acc">' +
@@ -1649,7 +1673,7 @@ function ver(id){
 }
 async function compartir(p){
   const url = mapsLink(p);
-  const texto = [p.nombre, p.camping, p.notas].filter(Boolean).join('\n');
+  const texto = [p.nombre, p.camping, p.tel ? 'Teléfono: ' + p.tel : '', p.notas].filter(Boolean).join('\n');
   try{
     if(navigator.share){ await navigator.share({ title:p.nombre, text:texto, url:url || undefined }); return; }
     await navigator.clipboard.writeText(texto + (url ? '\n' + url : '')); toast('Copiado: pégalo en WhatsApp o donde quieras', 'ok');
@@ -1684,7 +1708,8 @@ function editar(id, centro, pre){
     '<div class="span2 btn-row"><button class="btn sm" type="button" id="eAqui">Usar mi ubicación</button><span class="dim tiny" id="eCoordMsg" style="align-self:center"></span></div>' +
     '<label class="f">Noches<input id="eNoches" type="number" min="0" step="1" value="' + esc(p.noches !== '' && p.noches != null ? p.noches : (p.fecha && p.salida ? difDias(p.fecha, p.salida) : '')) + '"></label>' +
     '<label class="f">Costo estimado ($)<input id="eCosto" type="number" min="0" step="500" value="' + esc(p.costo) + '"></label>' +
-    '<label class="f span2">Camping / alojamiento<input id="eCamp" value="' + esc(p.camping) + '" placeholder="Nombre, precio por noche, teléfono…"></label>' +
+    '<label class="f span2">Camping / alojamiento<input id="eCamp" value="' + esc(p.camping) + '" placeholder="Nombre, precio por noche…"></label>' +
+    '<label class="f span2">Teléfono de contacto<input id="eTel" type="tel" inputmode="tel" autocomplete="off" value="' + esc(p.tel || '') + '" placeholder="+56 9 1234 5678"></label>' +
     '<label class="f span2">Notas<textarea id="eNotas" placeholder="Qué ver, horarios, combustible, recomendaciones…">' + esc(p.notas) + '</textarea></label>' +
     '<div class="span2"><div class="f" style="font-size:.82rem;font-weight:700;color:var(--dim);margin-bottom:6px">Links</div><div id="eLinks"></div><button class="btn sm" type="button" id="eAddLink">+ Agregar link</button></div>' +
     '<label class="check span2"><input type="checkbox" id="eVis" ' + (p.visitado ? 'checked' : '') + '> Ya pasé por aquí</label>' +
@@ -1731,7 +1756,7 @@ function editar(id, centro, pre){
     const c = leerCoords($('#eCoord').value);
     if($('#eCoord').value.trim() && !c){ $('#eCoordMsg').textContent = 'Revisa la ubicación: no reconozco coordenadas.'; $('#eCoord').focus(); return; }
     Object.assign(p, { nombre, tipo:$('#eTipo').value, fecha:$('#eFecha').value, salida:$('#eRuta').checked ? $('#eSal').value : '', enRuta:$('#eRuta').checked, lat:c ? c[0] : null, lng:c ? c[1] : null,
-      grupo:$('#eRuta').checked ? '' : $('#eGrupo').value, noches:$('#eNoches').value, costo:$('#eCosto').value, camping:$('#eCamp').value.trim(), notas:$('#eNotas').value.trim(), visitado:$('#eVis').checked,
+      grupo:$('#eRuta').checked ? '' : $('#eGrupo').value, noches:$('#eNoches').value, costo:$('#eCosto').value, camping:$('#eCamp').value.trim(), tel:$('#eTel').value.trim(), notas:$('#eNotas').value.trim(), visitado:$('#eVis').checked,
       links:links.map(l => ({ t:l.t.trim(), u:l.u.trim() })).filter(l => l.u) });
     const salAntes = orig && orig.enRuta ? salidaDe(orig) : '', antesF = orig ? { fecha:orig.fecha, salida:orig.salida, noches:orig.noches } : null;
     if(orig){ Object.assign(orig, p); tocar(orig); } else { p.pos = sigPos(); tocar(p); D.paradas.push(p); }
@@ -1755,27 +1780,30 @@ function recibirCompartido(){
   history.replaceState(null, '', location.pathname);
   const todo = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join('\n');
   const url = (todo.match(/https?:\/\/\S+/) || [''])[0];
-  const lineas = todo.split('\n').map(l => l.trim()).filter(l => l && !/^https?:\/\//i.test(l) && l !== url);
+  let lineas = todo.split('\n').map(l => l.trim()).filter(l => l && !/^https?:\/\//i.test(l) && l !== url);
+  // Si el texto compartido trae un teléfono (WhatsApp, Chrome, a veces Maps), va a su campo y no a la dirección
+  let tel = ''; lineas = lineas.filter(l => { const t = esLineaTel(l); if(t && !tel){ tel = t; return false; } return !t; });
+  if(!tel){ const m = todo.match(/(?:\+56|\+54)[\s.-]?\(?\d{1,3}\)?(?:[\s.-]?\d){6,8}/); if(m) tel = m[0].trim(); }
   const enUrl = url.match(/\/place\/([^/@?]+)/);
   const nombre = (q.get('title') && !/^https?:/i.test(q.get('title')) ? q.get('title').trim() : lineas[0]) || (enUrl ? decodeURIComponent(enUrl[1].replace(/\+/g, ' ')) : '');
   const direccion = lineas.filter(l => l !== nombre).join(', ');
   const c = (q.get('geo') && leerCoords(q.get('geo'))) || leerCoords(todo);
-  const pre = { nombre, notas:direccion, enRuta:false, tipo:/camping|camp\b|hostal|hostería|cabaña/i.test(todo) ? 'camping' : /copec|shell|petrobras|bencin|servicentro|aramco|ypf/i.test(todo) ? 'combustible' : /ferry|barcaza|transbordador/i.test(todo) ? 'ferry' : /restaur|caf[eé]|comida|picada|almac[eé]n|supermercado/i.test(todo) ? 'comida' : 'atractivo', links:url ? [{ t:/google|goo\.gl/i.test(url) ? 'Google Maps' : 'Link', u:url }] : [] };
+  const pre = { nombre, tel, notas:direccion, enRuta:false, tipo:/camping|camp\b|hostal|hostería|cabaña/i.test(todo) ? 'camping' : /copec|shell|petrobras|bencin|servicentro|aramco|ypf/i.test(todo) ? 'combustible' : /ferry|barcaza|transbordador/i.test(todo) ? 'ferry' : /restaur|caf[eé]|comida|picada|almac[eé]n|supermercado/i.test(todo) ? 'comida' : 'atractivo', links:url ? [{ t:/google|goo\.gl/i.test(url) ? 'Google Maps' : 'Link', u:url }] : [] };
   if(c){ pre.lat = c[0]; pre.lng = c[1]; }
   ir('catalogo');
   editar(null, null, pre);
   if(!$('#eRuta')) return;
-  if(c){ $('#eCoordMsg').textContent = 'Ubicación exacta tomada de Google Maps.'; return; }
+  if(c){ $('#eCoordMsg').textContent = 'Ubicación exacta tomada de Google Maps.'; if(tel || !navigator.onLine) return; }
   const busca = [nombre, direccion].filter(Boolean).join(', ');
   if(!busca || !navigator.onLine){ $('#eCoordMsg').textContent = navigator.onLine ? 'Agrega la ubicación: usa tu GPS o pega coordenadas.' : 'Sin señal: agrega la ubicación con tu GPS o más tarde.'; return; }
-  $('#eCoordMsg').textContent = 'Buscando la ubicación en OpenStreetMap…';
+  if(!c) $('#eCoordMsg').textContent = 'Buscando la ubicación en OpenStreetMap…';
   // Primero busca dentro de la zona del viaje (rectángulo de las paradas + margen); si no, en Chile/Argentina y se queda con lo más cercano a la ruta
   const rp = rutaParadas(), vb = rp.length ? [Math.min(...rp.map(x => x.lng)) - 1, Math.max(...rp.map(x => x.lat)) + 1, Math.max(...rp.map(x => x.lng)) + 1, Math.min(...rp.map(x => x.lat)) - 1].map(v => v.toFixed(3)).join(',') : '';
   const distRuta = pt => rp.length ? Math.min(...rp.map(x => hav(pt, [x.lat, x.lng]))) : 0;
   const intentar = async t => {
     for(const zona of (vb ? ['&viewbox=' + vb + '&bounded=1', ''] : [''])){
-      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&accept-language=es&countrycodes=cl,ar' + zona + '&q=' + encodeURIComponent(t));
-      const j = (await r.json() || []).map(x => [+(+x.lat).toFixed(6), +(+x.lon).toFixed(6)]);
+      const r = await fetch('https://nominatim.openstreetmap.org/search?format=jsonv2&limit=5&extratags=1&accept-language=es&countrycodes=cl,ar' + zona + '&q=' + encodeURIComponent(t));
+      const j = (await r.json() || []).map(x => { const e = x.extratags || {}, pt = [+(+x.lat).toFixed(6), +(+x.lon).toFixed(6)]; pt.tel = e.phone || e['contact:phone'] || e['contact:mobile'] || e.mobile || ''; return pt; });
       if(j.length){ j.sort((u, v) => distRuta(u) - distRuta(v)); return j[0]; }
       if(zona) await esperar(1100);
     }
@@ -1785,6 +1813,9 @@ function recibirCompartido(){
     let p = null;
     try{ p = await intentar(busca); if(!p && direccion){ await esperar(1100); p = await intentar(direccion); } if(!p && nombre && direccion){ await esperar(1100); p = await intentar(nombre); } }catch(e){}
     const inp = $('#eCoord'); if(!inp) return;
+    const it = $('#eTel');
+    if(p && p.tel && it && !it.value.trim() && (!c || hav(c, p) < 1500)){ it.value = p.tel.split(';')[0].trim(); it.insertAdjacentHTML('afterend', '<span class="dim tiny" style="font-weight:600">Teléfono tomado de OpenStreetMap: revísalo.</span>'); }
+    if(c) return;
     if(p && !inp.value.trim()){ inp.value = p[0] + ', ' + p[1]; inp.dispatchEvent(new Event('input')); $('#eCoordMsg').textContent = 'Ubicación aproximada (OpenStreetMap, por nombre): revisa el grupo de abajo.'; }
     else if(!p) $('#eCoordMsg').textContent = 'No encontré la ubicación: usa tu GPS o pega coordenadas.';
   })();
