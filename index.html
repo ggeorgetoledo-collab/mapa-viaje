@@ -171,7 +171,9 @@ textarea{ min-height:100px; resize:vertical; }
 .ev-cal.sin span{ font-size:.8rem; padding:7px 0 6px; color:var(--dim); }
 .ev-t{ font-weight:700; display:block; overflow-wrap:anywhere; } .ev-s{ font-size:.82rem; color:var(--dim); }
 .ev-s.pronto{ color:var(--warn); font-weight:700; }
-.ev-acc{ display:flex; gap:8px; flex-wrap:wrap; margin-bottom:12px; }
+.ev-acc{ display:grid; grid-template-columns:repeat(3, minmax(0, 1fr)); gap:8px; margin-bottom:12px; max-width:340px; }
+.cuad{ display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; min-height:64px; padding:6px 4px; border:1px solid var(--border); border-radius:12px; background:var(--card); color:var(--text); font:inherit; font-size:.8rem; font-weight:700; line-height:1.15; text-align:center; text-decoration:none; cursor:pointer; }
+.cuad span{ font-size:1.3rem; line-height:1; color:var(--primary-dark); } .cuad:active{ transform:scale(.97); }
 .prox{ display:flex; align-items:center; gap:12px; width:100%; margin:-6px 0 18px; padding:12px 14px; background:var(--warn-bg); border:1px solid transparent; border-radius:12px; color:var(--text); font:inherit; text-align:left; cursor:pointer; }
 .prox .ev-cal{ border-color:var(--barcaza); } .prox .ev-cal b{ background:var(--barcaza); color:#1C2421; }
 .prox-k{ font-size:.8rem; font-weight:700; color:var(--warn); }
@@ -497,7 +499,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 56 · 8-dic-2026 · etiquetas, publicaciones y paradas ordenadas</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 57 · 8-dic-2026 · botones de parada compactos</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -813,7 +815,7 @@ function pintarInicio(){
       '<div class="grp-body">' +
       '<div class="grp-ficha">' + (s.notas ? esc(s.notas.split('\n')[0]) + ' ' : '') + '<button type="button" data-ver="' + esc(s.id) + '">Ficha de ' + esc(s.nombre) + '</button></div>' +
       (evs.length ? '<div class="evs">' + evs.map(filaEvento).join('') + '</div>' : '') +
-      '<div class="ev-acc"><button type="button" class="btn sm" data-nuevo-ev="' + esc(s.id) + '">+ Evento</button><button type="button" class="btn sm" data-buscar="' + esc(s.id) + '">Buscar cerca en Google Maps</button><a class="btn sm" href="' + esc(buscarWikiloc(s)) + '" target="_blank" rel="noopener">🥾 Senderos en Wikiloc</a></div>' +
+      '<div class="ev-acc"><button type="button" class="cuad" data-nuevo-ev="' + esc(s.id) + '"><span aria-hidden="true">＋</span>Evento</button><button type="button" class="cuad" data-buscar="' + esc(s.id) + '" aria-label="Buscar cerca de ' + esc(s.nombre) + ' en Google Maps"><span aria-hidden="true">📍</span>Buscar cerca</button><a class="cuad" href="' + esc(buscarWikiloc(s)) + '" target="_blank" rel="noopener" aria-label="Senderos cerca de ' + esc(s.nombre) + ' en Wikiloc"><span aria-hidden="true">🥾</span>Wikiloc</a></div>' +
       (items.length ? (buscando ? '<div class="lugares">' + items.map(x => filaLugar(x.p, x.g)).join('') + '</div>' : cats(s, items))
         : '<div class="grp-vacio">' + (buscando ? 'Nada coincide aquí.' : 'Nada guardado cerca de ' + esc(s.nombre) + ' todavía. ') + (buscando ? '' : '<button type="button" data-nuevo-en="' + esc(s.id) + '">Agregar un lugar</button>') + '</div>') +
       '</div></section>';
