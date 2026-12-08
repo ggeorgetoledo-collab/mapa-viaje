@@ -450,7 +450,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 41 · 7-dic-2026 · interfaz más cómoda</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 42 · 7-dic-2026 · leer compras desde una fecha</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -632,7 +632,10 @@ function ir(v){
   $('#bGastos').classList.toggle('on', v === 'gastos');
   $('#bNuevo').classList.toggle('hidden', v !== 'inicio');
   if(v !== 'ruta' && $('#lista').classList.contains('ordenando')) $('#btnOrdenar').click();
-  if(v === 'gastos'){ pintarGastos(); pintarGm(); if(gmOk() && navigator.onLine) revisarCorreos(true); }
+  if(v === 'gastos'){
+    if(!gmOk() && leerOpt('ra_gm_email') && !gmEstado.msg && !gmEstado.corriendo) gmEstado.msg = 'El permiso de Gmail dura una hora y venció: toca “Revisar correos” para leer compras nuevas.';
+    pintarGastos(); pintarGm(); if(gmOk() && navigator.onLine) revisarCorreos(true);
+  }
   if(v === 'ir'){ $('#irQ').value = ''; pintarIr(); }
   $('#bMas').classList.toggle('on', v === 'mas' || v === 'grupo');
   if(v === 'grupo') pintarGrupo();
@@ -1188,8 +1191,7 @@ function editarPresupuesto(){
       '<details class="small" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Auto, viajeros y correo</summary><div class="grid2" style="margin-top:8px">' +
       '<label class="f">Estanque (litros)<input id="pEst" type="number" min="10" step="1" value="' + ((P && P.estanque) || '') + '" placeholder="35"></label>' +
       '<label class="f">Rendimiento (km/L)<input id="pRend" type="number" min="3" step="0.1" value="' + (pl.rend || '') + '" placeholder="13"></label>' +
-      '<label class="f">Persona 1<input id="pN1" value="' + esc(n1) + '"></label><label class="f">Persona 2<input id="pN2" value="' + esc(n2) + '"></label>' +
-      '<label class="f span2">Leer compras del correo desde<input id="pDesde" type="date" value="' + esc((P && P.desde) || dn.ini || '') + '"></label></div></details>' +
+      '<label class="f">Persona 1<input id="pN1" value="' + esc(n1) + '"></label><label class="f">Persona 2<input id="pN2" value="' + esc(n2) + '"></label></div></details>' +
       '<div class="modal-foot"><span></span><div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="button" id="ppOk">Guardar</button></div></div>');
     const re = () => { const y = document.querySelector('.modal-bg').scrollTop; pintar(); document.querySelector('.modal-bg').scrollTop = y; };
     document.querySelectorAll('.modal .din').forEach(i => {
@@ -1212,7 +1214,7 @@ function editarPresupuesto(){
       const { m } = calcularPlan(pl), montos = {}; Object.keys(m).forEach(k => { if(m[k]) montos[k] = m[k]; });
       const p = P || nuevaParada({ presupuesto:true, enRuta:false, tipo:'otro', nombre:'Presupuesto' });
       const plan = Object.assign({}, pl); delete plan.rend;
-      Object.assign(p, { plan, montos, monto:Object.values(montos).reduce((a, v) => a + v, 0), estanque:+$('#pEst').value || 0, rend:+$('#pRend').value || 0, desde:$('#pDesde').value, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
+      Object.assign(p, { plan, montos, monto:Object.values(montos).reduce((a, v) => a + v, 0), estanque:+$('#pEst').value || 0, rend:+$('#pRend').value || 0, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
       tocar(p); if(!P){ p.pos = sigPos(); D.paradas.push(p); }
       guardar(); cerrarModal(); refrescar(); toast('Presupuesto guardado: ' + pesos(p.monto), 'ok');
     };
@@ -1274,6 +1276,13 @@ const gmPend = () => { try{ return JSON.parse(leerOpt(GMPEND)) || []; }catch(e){
 const gmVistos = () => { try{ return new Set(JSON.parse(leerOpt(GMVISTO)) || []); }catch(e){ return new Set(); } };
 const guardarPend = a => escribirOpt(GMPEND, JSON.stringify(a));
 const marcarVisto = ids => { const v = gmVistos(); ids.forEach(i => v.add(i)); escribirOpt(GMVISTO, JSON.stringify([...v].slice(-2000))); };
+const GMDESDE = 'ra_gm_desde' + SUF;
+function gmDesde(){
+  const hoy = hoyISO(), elegida = leerOpt(GMDESDE), P = presu();
+  if(elegida) return elegida > hoy ? hoy : elegida;
+  if(P && P.desde && P.desde <= hoy) return P.desde;
+  return sumarDias(hoy, -30);
+}
 let gmEstado = { corriendo:false, msg:'', at:+(leerOpt('ra_gm_at' + SUF) || 0) };
 function entrarGmail(){
   if(!(window.google && google.accounts && google.accounts.oauth2)){ cargarGIS().catch(() => {}); return Promise.reject(new Error('Cargando Google… toca de nuevo en 2 segundos.')); }
@@ -1371,8 +1380,7 @@ async function revisarCorreos(silencioso){
   gmEstado.corriendo = true; gmEstado.msg = ''; pintarGm();
   try{
     if(!gmOk()){ if(silencioso) throw new Error(''); await cargarGIS(); await entrarGmail(); }
-    const P = presu(), r0 = D.paradas.filter(x => x.enRuta && x.fecha).map(x => x.fecha).sort()[0];
-    const desde = (P && P.desde) || r0 || hoyISO();
+    const desde = gmDesde();
     const vistos = gmVistos(), pend = gmPend(), ya = new Set(pend.map(x => x.id).concat(gastos().map(g => g.gm).filter(Boolean)));
     let nuevos = 0, raros = 0;
     {
@@ -1413,6 +1421,7 @@ function pintarGm(){
     '<div class="gm-acc"><button class="btn sm" type="button" data-gm="no">Descartar</button><button class="btn sm primary" type="button" data-gm="si">Incluir</button></div></div>';
   box.innerHTML = '<div class="card-head"><h2 style="margin:0">Compras del correo</h2><button class="btn sm" type="button" id="gmRev"' + (gmEstado.corriendo ? ' disabled' : '') + '>' + (gmEstado.corriendo ? 'Revisando…' : gmOk() || mail ? 'Revisar correos' : 'Conectar Gmail') + '</button></div>' +
     '<p class="dim small" style="margin:-4px 0 8px">' + (mail ? 'Avisos de cobro de tus bancos en ' + esc(mail) + '. ' : 'Lee los avisos de compra, cargo y transferencia de cualquier banco en tu Gmail. ') + 'Cada cobro lo incluyes o lo descartas tú.</p>' +
+    '<label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:8px">Leer compras desde<input id="gmDesde" type="date" max="' + hoyISO() + '" value="' + esc(gmDesde()) + '" style="width:auto"></label>' +
     '<label class="f" style="flex-direction:row;align-items:center;gap:8px;margin-bottom:8px">Este correo es de<select id="gmQuien" style="width:auto">' + [n1, n2].map(n => '<option' + ((leerOpt('ra_gm_quien') || n1) === n ? ' selected' : '') + '>' + esc(n) + '</option>').join('') + '</select></label>' +
     (gmEstado.msg ? '<div class="note' + (/Falta|venció|no dio|Error|No se/.test(gmEstado.msg) ? ' warn' : '') + '">' + esc(gmEstado.msg) + '</div>' : '') +
     (pend.length ? '<button class="btn primary" type="button" id="gmTodas" style="width:100%;margin:4px 0 6px">Incluir todas (' + pend.length + ' · ' + clp(pend.reduce((a, x) => a + x.monto, 0)) + ')</button>' + pend.map(fila).join('') : '') +
@@ -1424,6 +1433,13 @@ function pintarGm(){
   if(!gmOk() && !mail && !pend.length && !gmEstado.msg){ const d = document.createElement('details'); d.className = 'small'; d.innerHTML = '<summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Cómo funciona</summary>'; [...box.children].slice(1).forEach(n => d.appendChild(n)); box.appendChild(d); }
   $('#gmRev').onclick = () => revisarCorreos(false);
   $('#gmQuien').onchange = e => escribirOpt('ra_gm_quien', e.target.value);
+  $('#gmDesde').onchange = e => {
+    if(!e.target.value) return;
+    escribirOpt(GMDESDE, e.target.value);
+    const f = new Date(gmDesde() + 'T12:00:00').toLocaleDateString('es-CL');
+    if(gmOk() && navigator.onLine){ toast('Leyendo compras desde el ' + f, 'ok'); revisarCorreos(false); }
+    else { gmEstado.msg = 'Fecha guardada: leerá desde el ' + f + '. Toca “' + (leerOpt('ra_gm_email') ? 'Revisar correos' : 'Conectar Gmail') + '”.'; pintarGm(); }
+  };
   $('#gmExtraOk').onclick = () => { escribirOpt('ra_gm_extra', $('#gmExtra').value); toast('Remitentes guardados', 'ok'); };
   const incluir = xs => {
     const quien = leerOpt('ra_gm_quien') || n1;
