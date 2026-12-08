@@ -375,6 +375,7 @@ textarea{ min-height:100px; resize:vertical; }
 .ubi-acc{ display:grid; grid-template-columns:1fr 1.4fr; gap:8px; } .ubi-acc .btn{ min-height:50px; justify-content:center; }
 .ubi-linea{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; font-size:.86rem; color:var(--dim); }
 .ubi-linea button{ flex:none; border:1px solid var(--border); background:var(--card); border-radius:999px; padding:8px 14px; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; }
+.wk-box{ margin-top:16px; padding-top:12px; border-top:1px solid var(--border); } .wk-box h3{ margin:0 0 8px; }
 .sen-box{ background:var(--bg); border-radius:10px; padding:10px; } .sen-tit{ font-weight:800; }
 .ir-volver{ margin:-2px 0 12px; text-align:center; }
 .ir-volver button{ border:none; background:none; font:inherit; font-size:.9rem; font-weight:700; color:var(--primary-dark); text-decoration:underline; text-underline-offset:3px; padding:10px 8px; cursor:pointer; }
@@ -466,7 +467,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 46 · 7-dic-2026 · senderos con Wikiloc</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 47 · 7-dic-2026 · Wikiloc en Buscar cerca</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -958,6 +959,7 @@ $('#optGps').onchange = e => { escribirOpt('ra_gps_off', e.target.checked ? '' :
 /* ---------- Buscar cerca de una parada: OpenStreetMap (gratis) o Google Maps ---------- */
 const CATS = {
   camping:{ t:'Camping', ico:'⛺', tipo:'camping', g:'camping' },
+  sendero:{ t:'Senderos', ico:'🥾', tipo:'sendero', g:'senderos trekking' },
   bencina:{ t:'Bencina', ico:'⛽', tipo:'combustible', g:'bencinera' },
   comida:{ t:'Comida', ico:'🍴', tipo:'comida', g:'restaurantes' },
   atractivo:{ t:'Atractivos', ico:'★', tipo:'atractivo', g:'atracciones turísticas' },
@@ -965,6 +967,7 @@ const CATS = {
 };
 const CKEY = 'ra_cerca';
 function clasificar(t){
+  if(t.route === 'hiking' || t.highway === 'trailhead' || t.highway === 'path') return 'sendero';
   if(t.boundary === 'national_park' || t.boundary === 'protected_area' || t.leisure === 'nature_reserve') return 'parque';
   if(t.amenity === 'fuel') return 'bencina';
   if(t.tourism === 'camp_site' || t.tourism === 'caravan_site') return 'camping';
@@ -1002,7 +1005,10 @@ async function consultarOverpass(o, radio){
     'wr' + ap + '["boundary"="national_park"]["name"];' +
     'wr' + ap + '["boundary"="protected_area"]["name"];' +
     'wr' + ap + '["leisure"="nature_reserve"]["name"];' +
-    ');out center tags 60;';
+    'r' + ap + '["route"="hiking"]["name"];' +
+    'nw' + ap + '["highway"="trailhead"];' +
+    'w' + ap + '["highway"="path"]["name"];' +
+    ');out center tags 200;';
   const [rl, rp] = await Promise.allSettled([overpass(qLugares), overpass(qParques)]);
   if(rl.status === 'rejected' && rp.status === 'rejected') throw rl.reason;
   const els = (rl.status === 'fulfilled' ? rl.value : []).concat(rp.status === 'fulfilled' ? rp.value : []);
@@ -1012,15 +1018,16 @@ async function consultarOverpass(o, radio){
     if(lat == null || lng == null) return null;
     const cat = clasificar(t);
     if(cat === 'atractivo' && !(t.name || t['name:es'])) return null;
-    const nombre = t.name || t['name:es'] || (cat === 'bencina' ? (t.brand || t.operator || 'Estación de servicio') : cat === 'camping' ? 'Camping sin nombre' : cat === 'comida' ? 'Local de comida' : '');
+    if(cat === 'sendero' && t.highway === 'path' && !t.name) return null;
+    const nombre = t.name || t['name:es'] || (cat === 'sendero' ? 'Inicio de sendero' : '') || (cat === 'bencina' ? (t.brand || t.operator || 'Estación de servicio') : cat === 'camping' ? 'Camping sin nombre' : cat === 'comida' ? 'Local de comida' : '');
     if(!nombre) return null;
     const k = cat + nombre + lat.toFixed(3) + lng.toFixed(3); if(vistos.has(k)) return null; vistos.add(k);
     const web = t.website || t['contact:website'] || t.url || '';
     return { n:nombre, cat, lat:+lat.toFixed(6), lng:+lng.toFixed(6), d:Math.round(hav([o.lat, o.lng], [lat, lng])),
-      h:t.opening_hours || '', tel:t.phone || t['contact:phone'] || t['contact:mobile'] || t.mobile || '', web, sub:t.cuisine || t.protection_title || (cat === 'bencina' ? '' : t.brand) || '',
+      h:t.opening_hours || '', tel:t.phone || t['contact:phone'] || t['contact:mobile'] || t.mobile || '', web, sub:cat === 'sendero' ? [t.distance ? t.distance + ' km' : '', t.sac_scale ? 'dificultad ' + t.sac_scale.replace(/_/g, ' ') : ''].filter(Boolean).join(' · ') : t.cuisine || t.protection_title || (cat === 'bencina' ? '' : t.brand) || '',
       osm:'https://www.openstreetmap.org/' + e.type + '/' + e.id };
   }).filter(Boolean).sort((x, y) => x.d - y.d);
-  res.parcial = rl.status === 'rejected' ? 'No pude traer restaurantes, bencina ni campings; muestro solo parques.' : rp.status === 'rejected' ? 'No pude traer los parques; muestro el resto.' : '';
+  res.parcial = rl.status === 'rejected' ? 'No pude traer restaurantes, bencina ni campings; muestro solo parques y senderos.' : rp.status === 'rejected' ? 'No pude traer los parques ni los senderos; muestro el resto.' : '';
   return res;
 }
 
@@ -1036,6 +1043,9 @@ function buscarCerca(id){
     '<form id="bmF" class="toolbar"><input id="bmQ" placeholder="¿Qué buscas? Ej: camping con duchas" enterkeyhint="search" style="flex:1 1 200px"><button class="btn primary" type="submit">Buscar en Maps</button></form>' +
     '<div class="bm-grid">' + BUSQ.map(b => '<a class="btn bm" href="' + esc(mapsBuscar(b[2], s)) + '" target="_blank" rel="noopener"><span aria-hidden="true">' + b[0] + '</span>' + esc(b[1]) + '</a>').join('') + '</div>' +
     '<p class="dim small" style="margin:14px 0 0">Cuando encuentres uno que te guste en Maps, tócalo → <b>Compartir</b> → <b>Ruta Austral</b> y queda guardado en el grupo de ' + esc(s.nombre) + '.</p>' +
+    '<div class="wk-box"><h3>🥾 Senderos en Wikiloc</h3><div class="bm-grid">' +
+      [['Senderismo', 'senderismo'], ['Trekking', 'trekking'], ['Miradores', 'mirador'], ['Cascadas', 'cascada'], ['Lagunas', 'laguna'], ['Glaciares', 'glaciar']].map(w => '<a class="btn bm" href="' + esc('https://www.google.com/search?q=' + encodeURIComponent('site:wikiloc.com ' + w[1] + ' ' + s.nombre)) + '" target="_blank" rel="noopener">' + esc(w[0]) + '</a>').join('') + '</div>' +
+      '<p class="dim small" style="margin:8px 0 0">Abre la ruta en Wikiloc → <b>Compartir</b> → <b>Ruta Austral</b>: queda como Sendero en este grupo. Después baja su GPX (gratis con cuenta) y ábrelo en Organic Maps.</p></div>' +
     '<div class="modal-foot"><button class="btn sm" type="button" id="bmOsm">Ver una lista aquí (OpenStreetMap)</button></div>');
   $('#bmF').onsubmit = e => { e.preventDefault(); const q = $('#bmQ').value.trim(); if(!q){ $('#bmQ').focus(); return; } window.open(mapsBuscar(q, s), '_blank', 'noopener'); };
   $('#bmOsm').onclick = () => buscarOSM(id);
@@ -1077,7 +1087,8 @@ function pintarBC(){
   modal('<div class="modal-head"><div><div class="modal-kick">OpenStreetMap cerca de</div><h2>' + esc(b.s.nombre) + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
     '<div class="filtros" id="bcCats" style="padding-bottom:10px">' + Object.keys(CATS).map(k => { const n = (b.res || []).filter(x => x.cat === k).length; return '<button type="button" class="filtro' + (k === b.cat ? ' on' : '') + '" data-c="' + k + '">' + CATS[k].ico + ' ' + CATS[k].t + (b.res ? ' <b>' + n + '</b>' : '') + '</button>'; }).join('') + '</div>' +
     '<div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Hasta<select id="bcRadio" style="width:auto">' + [5, 15, 30, 50].map(r => '<option value="' + r + '"' + (r === b.radio ? ' selected' : '') + '>' + r + ' km</option>').join('') + '</select></label>' +
-    '<a class="btn sm" href="' + esc(gUrl) + '" target="_blank" rel="noopener" style="margin-left:auto">' + C.ico + ' Buscar en Google Maps</a></div>' +
+    (b.cat === 'sendero' ? '<a class="btn sm" href="' + esc(buscarWikiloc(b.s)) + '" target="_blank" rel="noopener" style="margin-left:auto">🥾 Buscar en Wikiloc</a></div>'
+      : '<a class="btn sm" href="' + esc(gUrl) + '" target="_blank" rel="noopener" style="margin-left:auto">' + C.ico + ' Buscar en Google Maps</a></div>') +
     '<p class="dim tiny" style="margin:0 0 10px">La lista viene de OpenStreetMap (gratis). Google Maps suele tener más lugares, fotos y reseñas: si encuentras uno ahí, compártelo a Ruta Austral y queda en este grupo.</p>' +
     cuerpo);
   $('#bcCats').onclick = e => { const k = e.target.closest('[data-c]'); if(k){ b.cat = k.dataset.c; pintarBC(); } };
