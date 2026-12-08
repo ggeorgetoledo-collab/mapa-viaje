@@ -467,7 +467,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 47 · 7-dic-2026 · Wikiloc en Buscar cerca</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 48 · 7-dic-2026 · compartir desde la app de Wikiloc</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -519,7 +519,8 @@ const TIPOS = { parada:'Parada', camping:'Camping', sendero:'Sendero', atractivo
 const LETRA = { camping:'⛺', sendero:'🥾', atractivo:'★', ferry:'⛴', combustible:'⛽', comida:'🍴', otro:'•', parada:'•' };
 // Senderos: la app organiza; el recorrido sin señal se sigue en Organic Maps con el GPX bajado de Wikiloc
 const esSendero = p => p && p.tipo === 'sendero';
-const linkWikiloc = p => ((p.links || []).find(l => /wikiloc\.com/i.test(l.u)) || {}).u || '';
+const esLinkRuta = u => /wikiloc\.com|loc\.wiki|alltrails\.com|komoot\.(com|de)/i.test(u || '');
+const linkWikiloc = p => ((p.links || []).find(l => /wikiloc\.com|loc\.wiki/i.test(l.u)) || {}).u || '';
 const geoLink = p => 'geo:' + p.lat + ',' + p.lng + '?q=' + p.lat + ',' + p.lng + '(' + encodeURIComponent(p.nombre || 'Sendero') + ')';
 const buscarWikiloc = s => 'https://www.google.com/search?q=' + encodeURIComponent('site:wikiloc.com senderismo ' + s.nombre);
 const senTxt = sen => [sen.km ? sen.km + ' km' : '', sen.desn ? '+' + sen.desn + ' m' : '', sen.dur || '', sen.tope ? 'volver antes de las ' + sen.tope : ''].filter(Boolean);
@@ -2010,11 +2011,14 @@ function recibirCompartido(){
   if(!tel){ const m = todo.match(/(?:\+56|\+54)[\s.-]?\(?\d{1,3}\)?(?:[\s.-]?\d){6,8}/); if(m) tel = m[0].trim(); }
   const enUrl = url.match(/\/place\/([^/@?]+)/);
   let nombre = (q.get('title') && !/^https?:/i.test(q.get('title')) ? q.get('title').trim() : lineas[0]) || (enUrl ? decodeURIComponent(enUrl[1].replace(/\+/g, ' ')) : '');
-  const direccion = lineas.filter(l => l !== nombre).join(', ');
+  const direccion = lineas.filter(l => l !== nombre && !/@wikiloc|^[¡!]?\s*mira esta ruta/i.test(l)).join(', ');
   const c = (q.get('geo') && leerCoords(q.get('geo'))) || leerCoords(todo);
-  const esRutaApp = /wikiloc\.com|alltrails\.com|komoot\.(com|de)/i.test(url);
-  if(esRutaApp && (!nombre || /^https?:/i.test(nombre) || /^(mira|look|check)/i.test(nombre))){ const sl = (url.split('?')[0].match(/\/([^/]+?)-\d{5,}\/?$/) || [])[1]; if(sl) nombre = decodeURIComponent(sl).replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()); }
-  const pre = { nombre, tel, notas:direccion, enRuta:false, tipo:esRutaApp || /sendero|trekking|senderismo/i.test(todo) ? 'sendero' : /camping|camp\b|hostal|hostería|cabaña/i.test(todo) ? 'camping' : /copec|shell|petrobras|bencin|servicentro|aramco|ypf/i.test(todo) ? 'combustible' : /ferry|barcaza|transbordador/i.test(todo) ? 'ferry' : /restaur|caf[eé]|comida|picada|almac[eé]n|supermercado/i.test(todo) ? 'comida' : 'atractivo', links:url ? [{ t:/google|goo\.gl/i.test(url) ? 'Google Maps' : /wikiloc/i.test(url) ? 'Wikiloc' : /alltrails/i.test(url) ? 'AllTrails' : /komoot/i.test(url) ? 'Komoot' : 'Link', u:url }] : [] };
+  const esRutaApp = esLinkRuta(url);
+  // Wikiloc comparte "¡Mira esta ruta de @Wikiloc!\nhttps://loc.wiki/t/123… (Nombre de la ruta)": el nombre va entre paréntesis después del link
+  const enParen = esRutaApp && (todo.match(/https?:\/\/\S+\s*\(([^)]{3,})\)/) || [])[1];
+  if(enParen) nombre = enParen.trim();
+  if(esRutaApp && (!nombre || /^https?:/i.test(nombre) || /^[¡!]?\s*(mira|look|check|echa)/i.test(nombre) || /@wikiloc/i.test(nombre))){ const sl = (url.split('?')[0].match(/\/([^/]+?)-\d{5,}\/?$/) || [])[1]; if(sl) nombre = decodeURIComponent(sl).replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()); }
+  const pre = { nombre, tel, notas:direccion, enRuta:false, tipo:esRutaApp || /sendero|trekking|senderismo/i.test(todo) ? 'sendero' : /camping|camp\b|hostal|hostería|cabaña/i.test(todo) ? 'camping' : /copec|shell|petrobras|bencin|servicentro|aramco|ypf/i.test(todo) ? 'combustible' : /ferry|barcaza|transbordador/i.test(todo) ? 'ferry' : /restaur|caf[eé]|comida|picada|almac[eé]n|supermercado/i.test(todo) ? 'comida' : 'atractivo', links:url ? [{ t:/google|goo\.gl/i.test(url) ? 'Google Maps' : /wikiloc|loc\.wiki/i.test(url) ? 'Wikiloc' : /alltrails/i.test(url) ? 'AllTrails' : /komoot/i.test(url) ? 'Komoot' : 'Link', u:url }] : [] };
   if(c){ pre.lat = c[0]; pre.lng = c[1]; }
   ir('inicio');
   editar(null, null, pre);
@@ -2038,7 +2042,9 @@ function recibirCompartido(){
   };
   (async () => {
     let p = null;
-    try{ p = await intentar(busca); if(!p && direccion){ await esperar(1100); p = await intentar(direccion); } if(!p && nombre && direccion){ await esperar(1100); p = await intentar(nombre); } }catch(e){}
+    try{ p = await intentar(busca); if(!p && direccion){ await esperar(1100); p = await intentar(direccion); } if(!p && nombre && direccion){ await esperar(1100); p = await intentar(nombre); }
+      // Nombres largos de Wikiloc ("Reserva Nacional de Coyhaique. Circular completo a…"): se prueba cada trozo por separado
+      if(!p && pre.tipo === 'sendero'){ for(const t of nombre.split(/[.,;()\-–]|\s+a\s+|\s+y\s+/).map(x => x.replace(/^(sendero|circular|ruta|trekking|completo)\s+/i, '').trim()).filter(x => x.length > 3).slice(0, 3)){ await esperar(1100); p = await intentar(t); if(p) break; } } }catch(e){}
     const inp = $('#eCoord'); if(!inp) return;
     const it = $('#eTel');
     if(p && p.tel && it && !it.value.trim() && (!c || hav(c, p) < 1500)){ it.value = p.tel.split(';')[0].trim(); it.insertAdjacentHTML('afterend', '<span class="dim tiny" style="font-weight:600">Teléfono tomado de OpenStreetMap: revísalo.</span>'); }
