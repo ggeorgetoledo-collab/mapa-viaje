@@ -364,6 +364,8 @@ textarea{ min-height:100px; resize:vertical; }
 .g-edp{ border:none; background:none; padding:4px 0 0; font:inherit; font-size:.82rem; font-weight:700; color:var(--primary-dark); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 .ir-acc{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 10px; }
 .ir-acc .btn{ min-height:56px; font-size:1.05rem; justify-content:center; }
+.ir-volver{ margin:-2px 0 12px; text-align:center; }
+.ir-volver button{ border:none; background:none; font:inherit; font-size:.9rem; font-weight:700; color:var(--primary-dark); text-decoration:underline; text-underline-offset:3px; padding:10px 8px; cursor:pointer; }
 .mas-det{ border-top:1px solid var(--border); padding-top:10px; }
 .mas-det > summary{ cursor:pointer; font-weight:700; color:var(--primary-dark); padding:6px 0; }
 .mas-det > summary .dim{ display:block; font-weight:500; }
@@ -450,7 +452,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 42 · 7-dic-2026 · leer compras desde una fecha</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 43 · 7-dic-2026 · desmarcar llegada</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -827,6 +829,13 @@ function pintarIr(){
       toast('Llegaste a ' + sig.nombre + (nx ? '. Sigue: ' + nx.nombre : ''), 'ok', { t:'Deshacer', fn:() => { sig.visitado = false; tocar(sig); guardar(); refrescar(); } });
     };
   } else $('#irSig').innerHTML = '';
+  const ult = !q ? r.slice().reverse().find(p => p.visitado) : null;
+  if(ult){
+    const d = document.createElement('div'); d.className = 'ir-volver';
+    d.innerHTML = '<button type="button" id="irVolver">↩ Desmarcar llegada a ' + esc(ult.nombre) + '</button>';
+    $('#irSig').appendChild(d);
+    $('#irVolver').onclick = () => { ult.visitado = false; tocar(ult); guardar(); refrescar(); toast('Próxima parada otra vez: ' + ult.nombre, 'ok'); };
+  }
   const ok = p => conCoord(p) && (!q || (p.nombre + ' ' + p.notas + ' ' + TIPOS[p.tipo]).toLowerCase().includes(q));
   const fila = (p, ico, sub) => '<a class="dest" href="' + esc(navUrl(p)) + '" target="_blank" rel="noopener">' + ico + '<span class="tx"><span class="t">' + esc(p.nombre || 'Sin nombre') + '</span>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</span></a>';
   let html = '';
