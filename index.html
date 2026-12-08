@@ -468,7 +468,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 50 · 7-dic-2026 · senderos abren Wikiloc</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 51 · 7-dic-2026 · botón Bajar GPX</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -520,6 +520,10 @@ const TIPOS = { parada:'Parada', camping:'Camping', sendero:'Sendero', atractivo
 const LETRA = { camping:'⛺', sendero:'🥾', atractivo:'★', ferry:'⛴', combustible:'⛽', comida:'🍴', otro:'•', parada:'•' };
 // Senderos: la app organiza; el recorrido sin señal se sigue en Organic Maps con el GPX bajado de Wikiloc
 const esSendero = p => p && p.tipo === 'sendero';
+// Bajar el GPX: la página de la ruta en la web de Wikiloc (ahí está "Descargar → Archivo → GPX", gratis con cuenta).
+// En Android se fuerza Chrome, porque si se abre en la app de Wikiloc la descarga es de pago.
+const wikilocId = p => ((linkWikiloc(p).match(/loc\.wiki\/t\/(\d+)|wikiloc\.com\/[^?#]*?-(\d{5,})(?:[/?#]|$)|[?&]id=(\d+)/) || []).slice(1).find(Boolean)) || '';
+const urlGpx = p => { const id = wikilocId(p), web = id ? 'https://es.wikiloc.com/wikiloc/view.do?id=' + id : linkWikiloc(p); if(!web || !/Android/i.test(navigator.userAgent)) return web; return 'intent://' + web.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(web) + ';end'; };
 const esLinkRuta = u => /wikiloc\.com|loc\.wiki|alltrails\.com|komoot\.(com|de)/i.test(u || '');
 const linkWikiloc = p => ((p.links || []).find(l => /wikiloc\.com|loc\.wiki/i.test(l.u)) || {}).u || '';
 const geoLink = p => 'geo:' + p.lat + ',' + p.lng + '?q=' + p.lat + ',' + p.lng + '(' + encodeURIComponent(p.nombre || 'Sendero') + ')';
@@ -1762,8 +1766,8 @@ const tareas = () => D.paradas.filter(p => p.tarea).sort((a, b) => (a.visitado -
 function pintarPend(){
   const t = tareas(), hechas = t.filter(x => x.visitado).length;
   const sinGpx = lugares().filter(x => esSendero(x) && !(x.sen && x.sen.gpx));
-  $('#rutaPend').innerHTML = (sinGpx.length ? '<div class="card"><div class="card-head"><h2>🥾 GPX por bajar</h2><span class="dim small">' + sinGpx.length + '</span></div><p class="dim small" style="margin-top:-4px">Hazlo con wifi antes de salir: Wikiloc → Descargar → GPX, y ábrelo con Organic Maps en los dos teléfonos.</p>' +
-      sinGpx.map(x => '<div class="tarea"><label><input type="checkbox" data-gpx="' + esc(x.id) + '"><span>' + esc(x.nombre) + '</span></label>' + (linkWikiloc(x) ? '<a class="btn sm" href="' + esc(linkWikiloc(x)) + '" target="_blank" rel="noopener">Wikiloc</a>' : '') + '</div>').join('') + '</div>' : '') +
+  $('#rutaPend').innerHTML = (sinGpx.length ? '<div class="card"><div class="card-head"><h2>🥾 GPX por bajar</h2><span class="dim small">' + sinGpx.length + '</span></div><p class="dim small" style="margin-top:-4px">Con wifi, antes de salir: <b>⬇ Bajar GPX</b> abre la ruta en Chrome → inicia sesión → <b>Descargar</b> → <b>Archivo</b> → <b>GPX</b>. Abre el archivo con Organic Maps y marca la casilla. En los dos teléfonos.</p>' +
+      sinGpx.map(x => '<div class="tarea"><label><input type="checkbox" data-gpx="' + esc(x.id) + '"><span>' + esc(x.nombre) + '</span></label>' + (linkWikiloc(x) ? '<a class="btn sm" href="' + esc(urlGpx(x)) + '" target="_blank" rel="noopener">⬇ Bajar GPX</a>' : '') + '</div>').join('') + '</div>' : '') +
     '<div class="card"><div class="card-head"><h2>Pendientes</h2>' + (t.length ? '<span class="dim small">' + hechas + ' de ' + t.length + ' listos</span>' : '') + '</div>' +
     '<form id="tNueva" class="toolbar"><input id="tTxt" placeholder="Ej: Comprar cadenas" style="flex:1 1 180px" aria-label="Nuevo pendiente"><button class="btn primary" type="submit">Agregar</button></form>' +
     (t.length ? t.map(x => '<div class="tarea' + (x.visitado ? ' hecha' : '') + '"><label><input type="checkbox" data-tk="' + esc(x.id) + '"' + (x.visitado ? ' checked' : '') + '><span>' + esc(x.nombre) + '</span></label><button class="x" type="button" data-tx="' + esc(x.id) + '" aria-label="Quitar ' + esc(x.nombre) + '">✕</button></div>').join('') : '<p class="dim" style="margin:6px 0 10px">Aún no hay pendientes.</p>') +
@@ -1850,7 +1854,7 @@ function ver(id){
     (esSendero(p) ? '<h3>Sendero</h3><div class="hub-ks">' + senTxt(p.sen || {}).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
       ((p.sen || {}).reserva ? '<p style="margin:6px 0 0"><b>Reserva:</b> ' + esc(p.sen.reserva) + '</p>' : '') +
       '<label class="check" style="margin-top:8px"><input type="checkbox" id="vGpx"' + ((p.sen || {}).gpx ? ' checked' : '') + '> GPX bajado y abierto en Organic Maps</label>' +
-      ((p.sen || {}).gpx ? '' : '<div class="note warn" style="margin-top:6px">Antes de salir, con wifi: abre la ruta en Wikiloc → <b>Descargar</b> → <b>GPX</b> (cuenta gratis) y ábrelo con Organic Maps. Sin señal el link de Wikiloc no sirve.</div>') +
+      ((p.sen || {}).gpx ? '' : '<div class="note warn" style="margin-top:6px">Antes de salir, con wifi: toca <b>⬇ Bajar GPX</b>, inicia sesión en Wikiloc (cuenta gratis) y toca <b>Descargar</b> → <b>Archivo</b> → <b>GPX</b>. Luego abre el archivo desde Descargas con Organic Maps.' + (linkWikiloc(p) ? '<a class="btn primary" style="width:100%;justify-content:center;margin-top:8px" href="' + esc(urlGpx(p)) + '" target="_blank" rel="noopener">⬇ Bajar GPX</a>' : '') + '</div>') +
       '<div class="acc" style="margin-top:8px">' + (linkWikiloc(p) ? '<a class="btn primary" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener">Abrir en Wikiloc</a>' : '') +
       (conCoord(p) ? '<a class="btn" href="' + esc(geoLink(p)) + '">Abrir en Organic Maps</a>' : '') + '<button class="btn" type="button" id="vAviso">Avisar mi ruta</button></div>' +
       '<p class="dim tiny" style="margin:6px 0 0">En el sendero no hay señal: avisa a alguien tu ruta y hora de regreso, y confirma con CONAF que esté abierto.</p>' : '') +
