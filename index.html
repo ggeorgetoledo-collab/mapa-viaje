@@ -468,7 +468,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 51 · 7-dic-2026 · botón Bajar GPX</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 52 · 7-dic-2026 · seguir en Organic Maps</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -524,6 +524,11 @@ const esSendero = p => p && p.tipo === 'sendero';
 // En Android se fuerza Chrome, porque si se abre en la app de Wikiloc la descarga es de pago.
 const wikilocId = p => ((linkWikiloc(p).match(/loc\.wiki\/t\/(\d+)|wikiloc\.com\/[^?#]*?-(\d{5,})(?:[/?#]|$)|[?&]id=(\d+)/) || []).slice(1).find(Boolean)) || '';
 const urlGpx = p => { const id = wikilocId(p), web = id ? 'https://es.wikiloc.com/wikiloc/view.do?id=' + id : linkWikiloc(p); if(!web || !/Android/i.test(navigator.userAgent)) return web; return 'intent://' + web.replace(/^https?:\/\//, '') + '#Intent;scheme=https;package=com.android.chrome;S.browser_fallback_url=' + encodeURIComponent(web) + ';end'; };
+// Abrir directamente Organic Maps en el inicio del sendero (ahí se ve la ruta GPX que importaste). Si no está instalada, Play Store.
+const urlOrganic = p => /Android/i.test(navigator.userAgent)
+  ? 'intent://map?v=1&ll=' + p.lat + ',' + p.lng + '&n=' + encodeURIComponent(p.nombre || 'Sendero') + '#Intent;scheme=om;package=app.organicmaps;S.browser_fallback_url=' + encodeURIComponent('https://play.google.com/store/apps/details?id=app.organicmaps') + ';end'
+  : geoLink(p);
+const gpxListo = p => esSendero(p) && !!(p.sen && p.sen.gpx);
 const esLinkRuta = u => /wikiloc\.com|loc\.wiki|alltrails\.com|komoot\.(com|de)/i.test(u || '');
 const linkWikiloc = p => ((p.links || []).find(l => /wikiloc\.com|loc\.wiki/i.test(l.u)) || {}).u || '';
 const geoLink = p => 'geo:' + p.lat + ',' + p.lng + '?q=' + p.lat + ',' + p.lng + '(' + encodeURIComponent(p.nombre || 'Sendero') + ')';
@@ -705,7 +710,8 @@ function abrirGrupo(id){
 function filaLugar(p, dg){
   const sub = [TIPOS[p.tipo], dg && dg.d != null ? 'a ' + fmtKm(dg.d) : '', p.camping, p.visitado ? 'visitado' : '', (p.notas || '').split('\n')[0]].filter(Boolean).join(' · ');
   return '<div class="lg-fila"><button type="button" class="lg' + (p.visitado ? ' vis' : '') + '" data-ver="' + esc(p.id) + '"><span class="lg-i ' + esc(p.tipo) + '" aria-hidden="true">' + (LETRA[p.tipo] || '•') + '</span><span class="lg-tx"><span class="lg-t">' + (p.fav ? '★ ' : '') + esc(p.nombre || 'Sin nombre') + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></button>' +
-    (esSendero(p) && linkWikiloc(p) ? '<a class="lg-maps wk" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener" aria-label="Abrir ' + esc(p.nombre || 'sendero') + ' en Wikiloc"><span aria-hidden="true">🥾</span>Wikiloc</a>' : btnMaps(p, 'lg-maps')) + '</div>';
+    (gpxListo(p) && conCoord(p) ? '<a class="lg-maps wk" href="' + esc(urlOrganic(p)) + '" aria-label="Seguir ' + esc(p.nombre || 'sendero') + ' en Organic Maps"><span aria-hidden="true">🗺</span>Organic</a>' :
+     esSendero(p) && linkWikiloc(p) ? '<a class="lg-maps wk" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener" aria-label="Abrir ' + esc(p.nombre || 'sendero') + ' en Wikiloc"><span aria-hidden="true">🥾</span>Wikiloc</a>' : btnMaps(p, 'lg-maps')) + '</div>';
 }
 function pintarInicio(){
   const r = rutaParadas(), sig = siguiente();
@@ -1855,8 +1861,9 @@ function ver(id){
       ((p.sen || {}).reserva ? '<p style="margin:6px 0 0"><b>Reserva:</b> ' + esc(p.sen.reserva) + '</p>' : '') +
       '<label class="check" style="margin-top:8px"><input type="checkbox" id="vGpx"' + ((p.sen || {}).gpx ? ' checked' : '') + '> GPX bajado y abierto en Organic Maps</label>' +
       ((p.sen || {}).gpx ? '' : '<div class="note warn" style="margin-top:6px">Antes de salir, con wifi: toca <b>⬇ Bajar GPX</b>, inicia sesión en Wikiloc (cuenta gratis) y toca <b>Descargar</b> → <b>Archivo</b> → <b>GPX</b>. Luego abre el archivo desde Descargas con Organic Maps.' + (linkWikiloc(p) ? '<a class="btn primary" style="width:100%;justify-content:center;margin-top:8px" href="' + esc(urlGpx(p)) + '" target="_blank" rel="noopener">⬇ Bajar GPX</a>' : '') + '</div>') +
-      '<div class="acc" style="margin-top:8px">' + (linkWikiloc(p) ? '<a class="btn primary" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener">Abrir en Wikiloc</a>' : '') +
-      (conCoord(p) ? '<a class="btn" href="' + esc(geoLink(p)) + '">Abrir en Organic Maps</a>' : '') + '<button class="btn" type="button" id="vAviso">Avisar mi ruta</button></div>' +
+      (gpxListo(p) && conCoord(p) ? '<a class="btn primary" style="width:100%;justify-content:center;margin-top:8px;min-height:54px;font-size:1.05rem" href="' + esc(urlOrganic(p)) + '">🗺 Seguir en Organic Maps</a><p class="dim tiny" style="margin:4px 0 0">Se abre en el inicio del sendero con la ruta que importaste. También está en Organic Maps → Marcadores y rutas.</p>' : '') +
+      '<div class="acc" style="margin-top:8px">' + (linkWikiloc(p) ? '<a class="btn' + (gpxListo(p) ? '' : ' primary') + '" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener">Abrir en Wikiloc</a>' : '') +
+      (conCoord(p) && !gpxListo(p) ? '<a class="btn" href="' + esc(urlOrganic(p)) + '">Abrir en Organic Maps</a>' : '') + '<button class="btn" type="button" id="vAviso">Avisar mi ruta</button></div>' +
       '<p class="dim tiny" style="margin:6px 0 0">En el sendero no hay señal: avisa a alguien tu ruta y hora de regreso, y confirma con CONAF que esté abierto.</p>' : '') +
     (p.camping ? '<h3>Camping / alojamiento</h3><p style="margin:0">' + esc(p.camping) + '</p>' : '') +
     (p.tel ? '<h3>Teléfono</h3><div class="btn-row" style="align-items:center"><a class="btn primary sm" href="tel:' + esc(telMarcar(p.tel)) + '">📞 Llamar ' + esc(p.tel) + '</a>' + (telWhatsapp(p.tel) ? '<a class="btn sm" href="' + esc(telWhatsapp(p.tel)) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>' : '') +
