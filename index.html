@@ -364,6 +364,12 @@ textarea{ min-height:100px; resize:vertical; }
 .g-edp{ border:none; background:none; padding:4px 0 0; font:inherit; font-size:.82rem; font-weight:700; color:var(--primary-dark); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
 .ir-acc{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 10px; }
 .ir-acc .btn{ min-height:56px; font-size:1.05rem; justify-content:center; }
+.ubi-box:empty{ display:none; }
+.ubi-preg{ background:var(--card); border:2px solid var(--senal); border-radius:12px; padding:12px; margin-bottom:10px; display:flex; flex-direction:column; gap:10px; }
+.ubi-preg b{ display:block; font-size:1.05rem; } .ubi-preg span{ color:var(--dim); }
+.ubi-acc{ display:grid; grid-template-columns:1fr 1.4fr; gap:8px; } .ubi-acc .btn{ min-height:50px; justify-content:center; }
+.ubi-linea{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; font-size:.86rem; color:var(--dim); }
+.ubi-linea button{ flex:none; border:1px solid var(--border); background:var(--card); border-radius:999px; padding:8px 14px; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; }
 .ir-volver{ margin:-2px 0 12px; text-align:center; }
 .ir-volver button{ border:none; background:none; font:inherit; font-size:.9rem; font-weight:700; color:var(--primary-dark); text-decoration:underline; text-underline-offset:3px; padding:10px 8px; cursor:pointer; }
 .mas-det{ border-top:1px solid var(--border); padding-top:10px; }
@@ -382,6 +388,7 @@ textarea{ min-height:100px; resize:vertical; }
 
 <section id="v-inicio">
   <main>
+    <div class="ubi-box" data-ubi></div>
     <div id="letrero"></div>
     <div class="buscar"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M20 20l-4.2-4.2"/></svg><input id="q" type="search" placeholder="Buscar lugar, nota o pueblo" autocomplete="off" enterkeyhint="search" aria-label="Buscar en el catálogo"></div>
     <div class="filtros" id="filtros" role="toolbar" aria-label="Filtrar por tipo"></div>
@@ -404,6 +411,7 @@ textarea{ min-height:100px; resize:vertical; }
 
 <section id="v-ir" class="hidden">
   <main>
+    <div class="ubi-box" data-ubi></div>
     <div id="irSig"></div>
     <div class="card">
       <div class="card-head"><h2>¿Adónde vamos?</h2><div class="seg" id="irApp" role="group" aria-label="Abrir con"><button type="button" data-app="maps">Google Maps</button><button type="button" data-app="waze">Waze</button></div></div>
@@ -452,8 +460,9 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 43 · 7-dic-2026 · desmarcar llegada</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 44 · 7-dic-2026 · el GPS pregunta si llegaste</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
+      <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
     </div>
@@ -644,6 +653,8 @@ function ir(v){
   if(v === 'inicio') pintarInicio();
   if(v === 'ruta') pintarRuta();
   if(v === 'mas') pintarMapasOff();
+  if(v === 'ir' || v === 'inicio'){ pintarUbi(); leerGps(); }
+  if(v === 'mas') $('#optGps').checked = gpsOn();
   if(v === 'mas') $('#optOscuro').checked = document.documentElement.getAttribute('data-theme') === 'dark';
   window.scrollTo(0, 0);
 }
@@ -657,7 +668,7 @@ $('#btnOrdenar').onclick = () => {
   $('#btnOrdenar').textContent = on ? 'Listo' : 'Ordenar';
   $('#rutaAyuda').textContent = on ? 'Arrastra cada parada desde los seis puntos. Toca “Listo” al terminar.' : 'Los lugares que guardes quedan en la parada más cercana.';
 };
-function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarRuta(); if(vista === 'ir') pintarIr(); if(vista === 'gastos') pintarGastos(); }
+function refrescar(){ try{ pintarUbi(); }catch(e){} if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarRuta(); if(vista === 'ir') pintarIr(); if(vista === 'gastos') pintarGastos(); }
 
 /* ---------- catálogo ---------- */
 let tipoF = 'todo';
@@ -853,6 +864,84 @@ function pintarIr(){
 }
 $('#irQ').addEventListener('input', pintarIr);
 $('#irApp').addEventListener('click', e => { const b = e.target.closest('[data-app]'); if(!b) return; escribirOpt('ra_appnav', b.dataset.app); pintarIr(); });
+
+/* ---------- ubicación: el GPS pregunta si llegaste; "Estoy en…" para corregir a mano ---------- */
+const gpsOn = () => leerOpt('ra_gps_off') !== '1';
+const NOLLEGUE = 'ra_nollegue' + SUF, RADIO_LLEGADA = 10000;
+let fix = null, gpsErr = '', gpsPidiendo = false;
+const noLlegue = () => { try{ return JSON.parse(leerOpt(NOLLEGUE)) || {}; }catch(e){ return {}; } };
+function dondeEstoy(lat, lng){
+  // Busca entre la próxima parada y las 5 siguientes (así Coyhaique o Cochrane de ida no se confunden con las de regreso)
+  const r = rutaParadas(), sig = siguiente(), base = sig ? r.indexOf(sig) : r.length;
+  const ini = Math.max(0, base - 1), fin = Math.min(r.length - 1, base + 5), d = i => hav([lat, lng], [r[i].lat, r[i].lng]);
+  let cerca = -1;
+  for(let i = ini; i <= fin; i++) if(d(i) < RADIO_LLEGADA && (cerca < 0 || d(i) < d(cerca))) cerca = i;
+  if(cerca >= 0) return { r, i:cerca, en:true, txt:'en ' + r[cerca].nombre };
+  let k = -1, ex = Infinity;
+  for(let i = ini; i < fin; i++){ const e = d(i) + d(i + 1) - hav([r[i].lat, r[i].lng], [r[i + 1].lat, r[i + 1].lng]); if(e < ex){ ex = e; k = i; } }
+  if(k >= 0 && ex < Math.max(25000, .6 * hav([r[k].lat, r[k].lng], [r[k + 1].lat, r[k + 1].lng]))) return { r, i:k, en:false, txt:'entre ' + r[k].nombre + ' y ' + r[k + 1].nombre };
+  return null;
+}
+function preguntaLlegada(){
+  // Solo pregunta si el GPS te ubica en una parada que aún no marcas, y no le dijiste "No" hace poco
+  if(!fix || !gpsOn()) return null;
+  const rv = rangoViaje(); if(rv && hoyISO() < rv.ini) return null;
+  const w = dondeEstoy(fix.lat, fix.lng); if(!w || !w.en) return null;
+  const p = w.r[w.i], sig = siguiente(); if(w.i === 0 || p.visitado || !sig || w.i < w.r.indexOf(sig)) return null; // la salida (Valdivia) no se pregunta
+  const n = noLlegue()[p.id]; if(n && Date.now() - n < 6 * 3600e3) return null;
+  return p;
+}
+function marcarLlegada(p){
+  const r = rutaParadas(), k = r.indexOf(p), antes = r.map(x => !!x.visitado);
+  r.forEach((x, i) => { if(i <= k && !x.visitado){ x.visitado = true; tocar(x); } });
+  guardar(); refrescar(); pintarUbi();
+  const nx = siguiente();
+  toast('Llegaste a ' + p.nombre + (nx ? '. Sigue: ' + nx.nombre : ''), 'ok', { t:'Deshacer', fn:() => { r.forEach((x, i) => { if(!!x.visitado !== antes[i]){ x.visitado = antes[i]; tocar(x); } }); guardar(); refrescar(); pintarUbi(); } });
+}
+function estoyEn(k){
+  // k = -1: todavía no salgo. Si no, quedan marcadas como visitadas las paradas hasta la k (incluida)
+  const r = rutaParadas();
+  r.forEach((x, i) => { const v = i <= k; if(!!x.visitado !== v){ x.visitado = v; tocar(x); } });
+  guardar(); cerrarModal(); refrescar(); pintarUbi();
+  const nx = siguiente(); toast(k < 0 ? 'Listo: el viaje aún no parte' : 'Estás en ' + r[k].nombre + (nx ? '. Sigue: ' + nx.nombre : ''), 'ok');
+}
+function elegirDondeEstoy(){
+  const r = rutaParadas(), sig = siguiente(), w = fix ? dondeEstoy(fix.lat, fix.lng) : null;
+  const act = sig ? r.indexOf(sig) - 1 : r.length - 1;
+  modal('<div class="modal-head"><h2>¿Dónde estás?</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<p class="dim small" style="margin-top:-6px">Elige la última parada a la que llegaste. Las anteriores quedan como visitadas y las siguientes como pendientes.' + (w ? ' Tu GPS dice: ' + esc(w.txt) + '.' : '') + '</p>' +
+    '<div class="lugares" id="donde"><button type="button" class="gs" data-k="-1"><span class="tx"><span class="lg-t">Todavía no salgo</span></span>' + (act < 0 ? '<b class="gs-m">✓</b>' : '') + '</button>' +
+    r.map((p, i) => '<button type="button" class="gs" data-k="' + i + '"><span class="st-n' + (i <= act ? ' vis' : '') + '" style="width:32px;height:32px;font-size:.85rem">' + (i + 1) + '</span><span class="tx"><span class="lg-t">Estoy en ' + esc(p.nombre) + '</span>' + (w && w.i === i ? '<br><span class="lg-s">' + (w.en ? 'según tu GPS' : 'según tu GPS, ya pasaste por aquí') + '</span>' : '') + '</span>' + (i === act ? '<b class="gs-m">✓</b>' : '') + '</button>').join('') + '</div>');
+  $('#donde').addEventListener('click', e => { const b = e.target.closest('[data-k]'); if(b) estoyEn(+b.dataset.k); });
+}
+const haceTxt = t => { const m = Math.round((Date.now() - t) / 60000); return m < 1 ? 'recién' : m < 60 ? 'hace ' + m + ' min' : 'hace ' + Math.round(m / 60) + ' h'; };
+function pintarUbi(){
+  const p = preguntaLlegada(), w = fix ? dondeEstoy(fix.lat, fix.lng) : null;
+  let h = '';
+  if(p) h += '<div class="ubi-preg"><div><b>📍 Parece que estás en ' + esc(p.nombre) + '</b><span>¿Llegaste?</span></div><div class="ubi-acc"><button class="btn" type="button" data-ubi-no>No</button><button class="btn primary" type="button" data-ubi-si="' + esc(p.id) + '">Sí, llegué</button></div></div>';
+  const linea = !gpsOn() ? 'Ubicación desactivada' : gpsErr ? gpsErr : gpsPidiendo && !fix ? 'Buscando tu ubicación…' : fix ? 'Según tu GPS: ' + (w ? w.txt : 'fuera de la ruta') + ' · ' + haceTxt(fix.t) : '';
+  h += '<div class="ubi-linea"><span>' + esc(linea) + '</span><button type="button" data-ubi-elegir>Estoy en…</button></div>';
+  document.querySelectorAll('[data-ubi]').forEach(el => el.innerHTML = h);
+}
+document.addEventListener('click', e => {
+  const si = e.target.closest('[data-ubi-si]'); if(si){ const p = D.paradas.find(x => x.id === si.dataset.ubiSi); if(p) marcarLlegada(p); return; }
+  if(e.target.closest('[data-ubi-no]')){ const p = preguntaLlegada(); if(p){ const n = noLlegue(); n[p.id] = Date.now(); escribirOpt(NOLLEGUE, JSON.stringify(n)); } pintarUbi(); return; }
+  if(e.target.closest('[data-ubi-elegir]')) elegirDondeEstoy();
+});
+function leerGps(){
+  if(!gpsOn() || !navigator.geolocation || gpsPidiendo || document.visibilityState !== 'visible') return;
+  gpsPidiendo = true; pintarUbi();
+  navigator.geolocation.getCurrentPosition(pos => {
+    gpsPidiendo = false; gpsErr = '';
+    const antes = preguntaLlegada();
+    fix = { lat:pos.coords.latitude, lng:pos.coords.longitude, t:Date.now() };
+    pintarUbi();
+    const p = preguntaLlegada(); if(p && (!antes || antes.id !== p.id) && 'vibrate' in navigator) try{ navigator.vibrate(120); }catch(_){}
+  }, err => { gpsPidiendo = false; gpsErr = err.code === 1 ? 'Sin permiso de ubicación' : 'No se pudo leer el GPS'; pintarUbi(); }, { enableHighAccuracy:false, maximumAge:0, timeout:20000 });
+}
+setInterval(() => { if(vista === 'ir' || vista === 'inicio') leerGps(); else pintarUbi(); }, 180000);
+document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && (vista === 'ir' || vista === 'inicio')) leerGps(); });
+$('#optGps').onchange = e => { escribirOpt('ra_gps_off', e.target.checked ? '' : '1'); if(e.target.checked) leerGps(); else { fix = null; gpsErr = ''; } pintarUbi(); };
 
 /* ---------- Buscar cerca de una parada: OpenStreetMap (gratis) o Google Maps ---------- */
 const CATS = {
