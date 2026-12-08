@@ -467,7 +467,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 48 · 7-dic-2026 · compartir desde la app de Wikiloc</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 49 · 7-dic-2026 · buscar directo en Wikiloc</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -522,7 +522,8 @@ const esSendero = p => p && p.tipo === 'sendero';
 const esLinkRuta = u => /wikiloc\.com|loc\.wiki|alltrails\.com|komoot\.(com|de)/i.test(u || '');
 const linkWikiloc = p => ((p.links || []).find(l => /wikiloc\.com|loc\.wiki/i.test(l.u)) || {}).u || '';
 const geoLink = p => 'geo:' + p.lat + ',' + p.lng + '?q=' + p.lat + ',' + p.lng + '(' + encodeURIComponent(p.nombre || 'Sendero') + ')';
-const buscarWikiloc = s => 'https://www.google.com/search?q=' + encodeURIComponent('site:wikiloc.com senderismo ' + s.nombre);
+const wikilocMapa = (s, km) => { const dLa = km / 111, dLo = km / (111 * Math.cos(s.lat * Math.PI / 180)); return 'https://es.wikiloc.com/wikiloc/map.do?sw=' + encodeURIComponent((s.lat - dLa).toFixed(5) + ',' + (s.lng - dLo).toFixed(5)) + '&ne=' + encodeURIComponent((s.lat + dLa).toFixed(5) + ',' + (s.lng + dLo).toFixed(5)) + '&page=1'; };
+const buscarWikiloc = (s, km) => conCoord(s) ? wikilocMapa(s, km || 20) : 'https://www.google.com/search?q=' + encodeURIComponent('site:wikiloc.com senderismo ' + s.nombre);
 const senTxt = sen => [sen.km ? sen.km + ' km' : '', sen.desn ? '+' + sen.desn + ' m' : '', sen.dur || '', sen.tope ? 'volver antes de las ' + sen.tope : ''].filter(Boolean);
 const ORDEN_TIPOS = ['camping', 'sendero', 'combustible', 'comida', 'atractivo', 'ferry', 'otro'];
 const SEMILLA = [
@@ -1044,8 +1045,8 @@ function buscarCerca(id){
     '<form id="bmF" class="toolbar"><input id="bmQ" placeholder="¿Qué buscas? Ej: camping con duchas" enterkeyhint="search" style="flex:1 1 200px"><button class="btn primary" type="submit">Buscar en Maps</button></form>' +
     '<div class="bm-grid">' + BUSQ.map(b => '<a class="btn bm" href="' + esc(mapsBuscar(b[2], s)) + '" target="_blank" rel="noopener"><span aria-hidden="true">' + b[0] + '</span>' + esc(b[1]) + '</a>').join('') + '</div>' +
     '<p class="dim small" style="margin:14px 0 0">Cuando encuentres uno que te guste en Maps, tócalo → <b>Compartir</b> → <b>Ruta Austral</b> y queda guardado en el grupo de ' + esc(s.nombre) + '.</p>' +
-    '<div class="wk-box"><h3>🥾 Senderos en Wikiloc</h3><div class="bm-grid">' +
-      [['Senderismo', 'senderismo'], ['Trekking', 'trekking'], ['Miradores', 'mirador'], ['Cascadas', 'cascada'], ['Lagunas', 'laguna'], ['Glaciares', 'glaciar']].map(w => '<a class="btn bm" href="' + esc('https://www.google.com/search?q=' + encodeURIComponent('site:wikiloc.com ' + w[1] + ' ' + s.nombre)) + '" target="_blank" rel="noopener">' + esc(w[0]) + '</a>').join('') + '</div>' +
+    '<div class="wk-box"><h3>🥾 Senderos en Wikiloc</h3><a class="btn primary" style="width:100%;justify-content:center;margin-bottom:8px" href="' + esc(wikilocMapa(s, 20)) + '" target="_blank" rel="noopener">Ver senderos alrededor de ' + esc(s.nombre) + '</a><div class="bm-grid">' +
+      [['Más cerca · 8 km', 8], ['Más amplio · 50 km', 50]].map(w => '<a class="btn bm" href="' + esc(wikilocMapa(s, w[1])) + '" target="_blank" rel="noopener">' + esc(w[0]) + '</a>').join('') + '</div>' +
       '<p class="dim small" style="margin:8px 0 0">Abre la ruta en Wikiloc → <b>Compartir</b> → <b>Ruta Austral</b>: queda como Sendero en este grupo. Después baja su GPX (gratis con cuenta) y ábrelo en Organic Maps.</p></div>' +
     '<div class="modal-foot"><button class="btn sm" type="button" id="bmOsm">Ver una lista aquí (OpenStreetMap)</button></div>');
   $('#bmF').onsubmit = e => { e.preventDefault(); const q = $('#bmQ').value.trim(); if(!q){ $('#bmQ').focus(); return; } window.open(mapsBuscar(q, s), '_blank', 'noopener'); };
@@ -1088,7 +1089,7 @@ function pintarBC(){
   modal('<div class="modal-head"><div><div class="modal-kick">OpenStreetMap cerca de</div><h2>' + esc(b.s.nombre) + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
     '<div class="filtros" id="bcCats" style="padding-bottom:10px">' + Object.keys(CATS).map(k => { const n = (b.res || []).filter(x => x.cat === k).length; return '<button type="button" class="filtro' + (k === b.cat ? ' on' : '') + '" data-c="' + k + '">' + CATS[k].ico + ' ' + CATS[k].t + (b.res ? ' <b>' + n + '</b>' : '') + '</button>'; }).join('') + '</div>' +
     '<div class="toolbar"><label class="f" style="flex-direction:row;align-items:center;gap:8px">Hasta<select id="bcRadio" style="width:auto">' + [5, 15, 30, 50].map(r => '<option value="' + r + '"' + (r === b.radio ? ' selected' : '') + '>' + r + ' km</option>').join('') + '</select></label>' +
-    (b.cat === 'sendero' ? '<a class="btn sm" href="' + esc(buscarWikiloc(b.s)) + '" target="_blank" rel="noopener" style="margin-left:auto">🥾 Buscar en Wikiloc</a></div>'
+    (b.cat === 'sendero' ? '<a class="btn sm" href="' + esc(buscarWikiloc(b.s, b.radio)) + '" target="_blank" rel="noopener" style="margin-left:auto">🥾 Buscar en Wikiloc</a></div>'
       : '<a class="btn sm" href="' + esc(gUrl) + '" target="_blank" rel="noopener" style="margin-left:auto">' + C.ico + ' Buscar en Google Maps</a></div>') +
     '<p class="dim tiny" style="margin:0 0 10px">La lista viene de OpenStreetMap (gratis). Google Maps suele tener más lugares, fotos y reseñas: si encuentras uno ahí, compártelo a Ruta Austral y queda en este grupo.</p>' +
     cuerpo);
