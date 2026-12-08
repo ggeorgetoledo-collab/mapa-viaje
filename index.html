@@ -232,7 +232,7 @@ textarea{ min-height:100px; resize:vertical; }
 .modal-kick{ font-size:.86rem; color:var(--dim); font-weight:600; margin-bottom:2px; }
 .x{ width:40px; height:40px; flex:none; border-radius:8px; border:1px solid var(--border); background:var(--bg); color:var(--text); cursor:pointer; font-size:1.05rem; }
 .modal-foot{ display:flex; justify-content:space-between; flex-wrap:wrap; gap:8px; margin-top:16px; }
-@media (max-width:600px){ .modal-bg{ padding:0; align-items:stretch; } .modal{ border-radius:0; min-height:100%; } }
+@media (max-width:600px){ .modal-bg{ padding:0; align-items:flex-start; } .modal{ border-radius:0; min-height:100%; padding-bottom:calc(24px + env(safe-area-inset-bottom)); } }
 .link-row{ display:flex; gap:6px; align-items:center; margin-bottom:6px; }
 .link-row input{ flex:1; }
 .links-ver a{ display:block; font-weight:700; overflow-wrap:anywhere; padding:3px 0; }
@@ -315,6 +315,11 @@ textarea{ min-height:100px; resize:vertical; }
 .pp-it input{ flex:1; min-width:0; padding:7px 9px; }
 .pp-it input.din{ flex:0 1 130px; text-align:right; font-variant-numeric:tabular-nums; }
 .pp-n{ flex:1; font-size:.9rem; font-weight:700; } .pp-n small{ color:var(--dim); font-weight:600; margin-left:4px; }
+.pp-total{ display:grid; grid-template-columns:1fr minmax(0,170px); align-items:center; gap:6px 10px; padding:12px; margin-bottom:12px; border:2px solid var(--senal); border-radius:12px; }
+.pp-total label{ font-weight:800; font-size:1.05rem; } .pp-total input{ text-align:right; font-size:1.15rem; font-weight:800; padding:9px 10px; font-variant-numeric:tabular-nums; } .pp-total .tiny{ grid-column:1 / -1; }
+.pp-preg{ background:var(--bg); border-radius:10px; padding:10px; margin:0 0 8px; font-size:.9rem; display:flex; flex-direction:column; gap:8px; }
+.pp-nota{ font-size:.78rem; color:var(--dim); margin:-2px 0 6px; text-align:right; }
+.pp-res{ display:flex; justify-content:space-between; font-size:.92rem; color:var(--dim); padding-top:4px; font-variant-numeric:tabular-nums; } .pp-res.mal{ color:var(--bad); font-weight:700; }
 .pp-tot{ display:flex; justify-content:space-between; border-top:2px solid var(--text); padding-top:10px; margin-top:4px; font-weight:800; font-size:1.15rem; }
 .tabs3{ display:flex; width:100%; } .tabs3 button{ flex:1; padding:9px 6px; font-size:.92rem; }
 .dia{ position:relative; padding-left:52px; padding-bottom:16px; }
@@ -460,7 +465,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 44 · 7-dic-2026 · el GPS pregunta si llegaste</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 45 · 7-dic-2026 · presupuesto total</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -1263,6 +1268,7 @@ function calcularPlan(pl){
   ['transporte', 'paseos', 'otros'].forEach(k => m[k] = ((pl.items || {})[k] || []).reduce((a, it) => a + (+it.m || 0), 0));
   return { m, dn, rd };
 }
+const totalPlan = (pl, m) => +pl.total || Object.values(m).reduce((a, v) => a + v, 0);
 function editarPresupuesto(){
   const P = presu(), [n1, n2] = nombresViaje();
   const pl = JSON.parse(JSON.stringify((P && P.plan) || { alojaModo:'todo', alojaPrecio:'', alojaPar:{}, comidaDia:'', litro:'', items:{ transporte:[], paseos:[], otros:[] } }));
@@ -1272,20 +1278,26 @@ function editarPresupuesto(){
   if(P && !P.plan && P.montos) ['transporte', 'paseos', 'otros'].forEach(k => { if(+P.montos[k]) pl.items[k].push({ n:CATG[k][1], m:+P.montos[k] }); });
   if(P && !P.plan && P.montos && +P.montos.comida && !pl.comidaDia){ const dn0 = diasYNoches(); if(dn0.dias) pl.comidaDia = Math.round(P.montos.comida / dn0.dias); }
   function pintar(){
-    const { m, dn, rd } = calcularPlan(pl), tot = Object.values(m).reduce((a, v) => a + v, 0), km = Math.round(kmRuta());
+    const { m, dn, rd } = calcularPlan(pl), suma = Object.values(m).reduce((a, v) => a + v, 0), tot = totalPlan(pl, m), km = Math.round(kmRuta());
     const fila = (k, contenido) => '<div class="pp"><div class="pp-h"><span>' + CATG[k][0] + ' ' + CATG[k][1] + '</span><b>' + (m[k] ? pesos(m[k]) : '—') + '</b></div>' + contenido + '</div>';
-    const items = k => pl.items[k].map((it, i) => '<div class="pp-it"><input data-it="' + k + '" data-i="' + i + '" data-c="n" value="' + esc(it.n) + '" placeholder="Detalle"><input class="din" data-it="' + k + '" data-i="' + i + '" data-c="m" inputmode="numeric" value="' + pesos(it.m) + '" placeholder="$0"><button class="x" type="button" data-del="' + k + '" data-i="' + i + '" aria-label="Quitar">✕</button></div>').join('') +
+    const items = k => pl.items[k].map((it, i) => '<div class="pp-it"><input data-it="' + k + '" data-i="' + i + '" data-c="n" value="' + esc(it.n) + '" placeholder="Detalle"><input class="din" data-it="' + k + '" data-i="' + i + '" data-c="m" inputmode="numeric" value="' + pesos(it.m) + '" placeholder="$0"><button class="x" type="button" data-del="' + k + '" data-i="' + i + '" aria-label="Quitar">✕</button></div>' +
+      (it.preg ? '<div class="pp-preg"><span>¿' + esc(pesos(it.m)) + (it.n ? ' de ' + esc(it.n) : '') + ' se suma al presupuesto total o ya es parte de él?</span><div class="btn-row"><button class="btn sm" type="button" data-dec="parte" data-k="' + k + '" data-i="' + i + '">Parte del total</button><button class="btn sm primary" type="button" data-dec="suma" data-k="' + k + '" data-i="' + i + '">Sumar al total</button></div></div>'
+        : it.dec === 'suma' ? '<div class="pp-nota">Sumado al total</div>' : '')).join('') +
       '<button class="btn sm" type="button" data-add="' + k + '">+ Agregar</button>';
     modal('<div class="modal-head"><h2>Presupuesto del viaje</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+      '<div class="pp-total"><label for="ppTotal">Presupuesto total</label><input class="din" id="ppTotal" inputmode="numeric" value="' + pesos(pl.total) + '" placeholder="$1.000.000"><span class="dim tiny">' + (pl.total ? 'Abajo puedes repartirlo por categoría (opcional).' : 'Si lo dejas vacío, el total es la suma de lo de abajo.') + '</span></div>' +
       '<div class="pp-dias">' + (dn.dias ? '<b>' + dn.dias + ' días · ' + dn.noches + ' noches</b><span>' + esc(fmtFecha(dn.ini) + ' → ' + fmtFecha(dn.fin)) + (km ? ' · ~' + km.toLocaleString('es-CL') + ' km' : '') + '</span>' : '<b>Sin fechas todavía</b><span>Pon llegada y partida a las paradas (Ruta → 📅) y aquí se cuentan los días.</span>') + '</div>' +
       fila('aloja', '<div class="seg" id="ppModo" style="margin:6px 0 8px"><button type="button" data-m="todo"' + (pl.alojaModo !== 'parada' ? ' class="on"' : '') + '>Mismo precio</button><button type="button" data-m="parada"' + (pl.alojaModo === 'parada' ? ' class="on"' : '') + '>Por parada</button></div>' +
         (pl.alojaModo === 'parada'
           ? (dn.conNoches.length ? dn.conNoches.map(s => { const n = Math.max(0, difDias(s.fecha, salidaDe(s))); return '<div class="pp-it"><span class="pp-n">' + esc(s.nombre) + '<small>' + n + (n === 1 ? ' noche' : ' noches') + ' × </small></span><input class="din" data-par="' + esc(s.id) + '" inputmode="numeric" value="' + pesos((pl.alojaPar || {})[s.id]) + '" placeholder="$ por noche"></div>'; }).join('') : '<p class="dim small" style="margin:0">Ninguna parada tiene noches todavía.</p>')
-          : '<div class="pp-it"><span class="pp-n">' + dn.noches + ' noches × </span><input class="din" id="ppAloja" inputmode="numeric" value="' + pesos(pl.alojaPrecio) + '" placeholder="$ por noche (los dos)"></div>')) +
-      fila('comida', '<div class="pp-it"><span class="pp-n">' + dn.dias + ' días × </span><input class="din" id="ppComida" inputmode="numeric" value="' + pesos(pl.comidaDia) + '" placeholder="$ por día (los dos)"></div>') +
+          : '<div class="pp-it"><span class="pp-n">' + dn.noches + ' noches × </span><input class="din" id="ppAloja" inputmode="numeric" value="' + pesos(pl.alojaPrecio) + '" placeholder="$ por noche"></div>')) +
+      fila('comida', '<div class="pp-it"><span class="pp-n">' + dn.dias + ' días × </span><input class="din" id="ppComida" inputmode="numeric" value="' + pesos(pl.comidaDia) + '" placeholder="$ por día"></div>') +
       fila('bencina', '<div class="pp-it"><span class="pp-n">~' + km.toLocaleString('es-CL') + ' km ÷ ' + (Math.round(rd * 10) / 10).toLocaleString('es-CL') + ' km/L × </span><input class="din" id="ppLitro" inputmode="numeric" value="' + pesos(pl.litro) + '" placeholder="$ por litro"></div>') +
       fila('transporte', items('transporte')) + fila('paseos', items('paseos')) + fila('otros', items('otros')) +
-      '<div class="pp-tot"><span>Total esperado</span><b>' + pesos(tot) + '</b></div>' +
+      (pl.total
+        ? '<div class="pp-tot"><span>Presupuesto total</span><b>' + pesos(tot) + '</b></div><div class="pp-res"><span>Desglose</span><span>' + (pesos(suma) || '$0') + '</span></div>' +
+          '<div class="pp-res' + (suma > tot ? ' mal' : '') + '"><span>' + (suma > tot ? 'El desglose supera el total por' : 'Sin asignar') + '</span><span>' + (pesos(Math.abs(tot - suma)) || '$0') + '</span></div>'
+        : '<div class="pp-tot"><span>Total esperado</span><b>' + pesos(tot) + '</b></div>') +
       '<details class="small" style="margin-top:12px"><summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Auto, viajeros y correo</summary><div class="grid2" style="margin-top:8px">' +
       '<label class="f">Estanque (litros)<input id="pEst" type="number" min="10" step="1" value="' + ((P && P.estanque) || '') + '" placeholder="35"></label>' +
       '<label class="f">Rendimiento (km/L)<input id="pRend" type="number" min="3" step="0.1" value="' + (pl.rend || '') + '" placeholder="13"></label>' +
@@ -1298,21 +1310,35 @@ function editarPresupuesto(){
     });
     const bind = (sel, fn) => { const el = $(sel); if(el) el.addEventListener('input', () => fn(el)); };
     bind('#ppAloja', el => pl.alojaPrecio = leerPesos(el.value));
+    bind('#ppTotal', el => pl.total = leerPesos(el.value));
+    if(!P && !pl.total) setTimeout(() => { const t = $('#ppTotal'); if(t) t.focus(); }, 50);
     bind('#ppComida', el => pl.comidaDia = leerPesos(el.value));
     bind('#ppLitro', el => pl.litro = leerPesos(el.value));
     bind('#pRend', el => { pl.rend = +el.value || ''; });
     $('#pRend').addEventListener('change', re);
     document.querySelectorAll('[data-par]').forEach(el => el.addEventListener('input', () => { pl.alojaPar = pl.alojaPar || {}; pl.alojaPar[el.dataset.par] = leerPesos(el.value); }));
     document.querySelectorAll('[data-it]').forEach(el => el.addEventListener('input', () => { const it = pl.items[el.dataset.it][+el.dataset.i]; if(el.dataset.c === 'm') it.m = leerPesos(el.value); else it.n = el.value; }));
+    // Con un total fijado, cada monto nuevo pregunta si se suma al total o es parte de él
+    document.querySelectorAll('[data-it][data-c="m"]').forEach(el => el.addEventListener('change', () => {
+      const it = pl.items[el.dataset.it][+el.dataset.i];
+      if(it.dec === 'suma'){ pl.total = Math.max(0, (+pl.total || 0) + it.m - (it.sumado || 0)); it.sumado = it.m; }
+      else if(pl.total && it.m && !it.dec) it.preg = true;
+    }, true));
+    document.querySelectorAll('[data-dec]').forEach(b => b.onclick = () => {
+      const it = pl.items[b.dataset.k][+b.dataset.i]; delete it.preg; it.dec = b.dataset.dec;
+      if(it.dec === 'suma'){ pl.total = (+pl.total || 0) + it.m; it.sumado = it.m; toast('Total: ' + pesos(pl.total), 'ok'); }
+      re();
+    });
     document.querySelectorAll('[data-add]').forEach(b => b.onclick = () => { pl.items[b.dataset.add].push({ n:'', m:0 }); re(); const ins = document.querySelectorAll('[data-it="' + b.dataset.add + '"][data-c="n"]'); if(ins.length) ins[ins.length - 1].focus(); });
-    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { pl.items[b.dataset.del].splice(+b.dataset.i, 1); re(); });
+    document.querySelectorAll('[data-del]').forEach(b => b.onclick = () => { const [it] = pl.items[b.dataset.del].splice(+b.dataset.i, 1); if(it && it.dec === 'suma' && it.sumado){ pl.total = Math.max(0, (+pl.total || 0) - it.sumado); toast('Se restó ' + pesos(it.sumado) + ' del total', ''); } re(); });
     $('#ppModo').onclick = e => { const b = e.target.closest('[data-m]'); if(!b) return; pl.alojaModo = b.dataset.m; if(pl.alojaModo === 'parada' && pl.alojaPrecio){ pl.alojaPar = pl.alojaPar || {}; diasYNoches().conNoches.forEach(s => { if(!pl.alojaPar[s.id]) pl.alojaPar[s.id] = pl.alojaPrecio; }); } re(); };
     $('#ppOk').onclick = () => {
       ['transporte', 'paseos', 'otros'].forEach(k => pl.items[k] = pl.items[k].filter(it => it.n.trim() || it.m));
       const { m } = calcularPlan(pl), montos = {}; Object.keys(m).forEach(k => { if(m[k]) montos[k] = m[k]; });
       const p = P || nuevaParada({ presupuesto:true, enRuta:false, tipo:'otro', nombre:'Presupuesto' });
-      const plan = Object.assign({}, pl); delete plan.rend;
-      Object.assign(p, { plan, montos, monto:Object.values(montos).reduce((a, v) => a + v, 0), estanque:+$('#pEst').value || 0, rend:+$('#pRend').value || 0, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
+      Object.values(pl.items).forEach(a => a.forEach(it => delete it.preg));
+      const plan = Object.assign({}, pl); delete plan.rend; if(!plan.total) delete plan.total;
+      Object.assign(p, { plan, montos, monto:totalPlan(plan, montos), estanque:+$('#pEst').value || 0, rend:+$('#pRend').value || 0, nombres:[$('#pN1').value.trim() || 'Persona 1', $('#pN2').value.trim() || 'Persona 2'] });
       tocar(p); if(!P){ p.pos = sigPos(); D.paradas.push(p); }
       guardar(); cerrarModal(); refrescar(); toast('Presupuesto guardado: ' + pesos(p.monto), 'ok');
     };
@@ -1323,7 +1349,7 @@ function editarPresupuesto(){
 function recalcularPresupuesto(){
   const P = presu(); if(!P || !P.plan) return;
   const { m } = calcularPlan(Object.assign({ rend:P.rend }, P.plan)), montos = {}; Object.keys(m).forEach(k => { if(m[k]) montos[k] = m[k]; });
-  const tot = Object.values(montos).reduce((a, v) => a + v, 0);
+  const tot = totalPlan(P.plan, montos);
   if(tot !== P.monto || JSON.stringify(montos) !== JSON.stringify(P.montos || {})){ P.montos = montos; P.monto = tot; tocar(P); }
 }
 
