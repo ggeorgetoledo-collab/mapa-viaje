@@ -151,7 +151,7 @@ textarea{ min-height:100px; resize:vertical; }
 .st-maps:active{ background:var(--card); }
 .lg:active{ background:var(--bg); }
 .lg-i{ width:38px; height:38px; flex:none; border-radius:9px; background:var(--primary-light); display:flex; align-items:center; justify-content:center; font-size:1.05rem; }
-.lg-i.camping{ background:#E3F1E8; } .lg-i.combustible{ background:#FBF0D2; } .lg-i.comida{ background:#FBE7DC; } .lg-i.ferry{ background:#DDEBF7; } .lg-i.atractivo{ background:var(--baker-claro); }
+.lg-i.camping{ background:#E3F1E8; } .lg-i.sendero{ background:#EDE6D6; } .lg-i.combustible{ background:#FBF0D2; } .lg-i.comida{ background:#FBE7DC; } .lg-i.ferry{ background:#DDEBF7; } .lg-i.atractivo{ background:var(--baker-claro); }
 :root[data-theme="dark"] .lg-i{ background:rgba(255,255,255,.07) !important; }
 .lg-tx{ flex:1; }
 .lg-t{ font-weight:700; overflow-wrap:anywhere; }
@@ -375,6 +375,7 @@ textarea{ min-height:100px; resize:vertical; }
 .ubi-acc{ display:grid; grid-template-columns:1fr 1.4fr; gap:8px; } .ubi-acc .btn{ min-height:50px; justify-content:center; }
 .ubi-linea{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; font-size:.86rem; color:var(--dim); }
 .ubi-linea button{ flex:none; border:1px solid var(--border); background:var(--card); border-radius:999px; padding:8px 14px; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; }
+.sen-box{ background:var(--bg); border-radius:10px; padding:10px; } .sen-tit{ font-weight:800; }
 .ir-volver{ margin:-2px 0 12px; text-align:center; }
 .ir-volver button{ border:none; background:none; font:inherit; font-size:.9rem; font-weight:700; color:var(--primary-dark); text-decoration:underline; text-underline-offset:3px; padding:10px 8px; cursor:pointer; }
 .mas-det{ border-top:1px solid var(--border); padding-top:10px; }
@@ -465,7 +466,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 45 · 7-dic-2026 · presupuesto total</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 46 · 7-dic-2026 · senderos con Wikiloc</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -513,9 +514,15 @@ try{ localStorage.setItem(VKEY, JSON.stringify(V)); }catch(e){}
 const SUF = sufijo(V.actual);
 const viajeActual = () => V.lista.find(v => v.id === V.actual);
 const KEY = 'ra_datos' + SUF;
-const TIPOS = { parada:'Parada', camping:'Camping', atractivo:'Atractivo', ferry:'Ferry', combustible:'Combustible', comida:'Comida', otro:'Otro' };
-const LETRA = { camping:'⛺', atractivo:'★', ferry:'⛴', combustible:'⛽', comida:'🍴', otro:'•', parada:'•' };
-const ORDEN_TIPOS = ['camping', 'combustible', 'comida', 'atractivo', 'ferry', 'otro'];
+const TIPOS = { parada:'Parada', camping:'Camping', sendero:'Sendero', atractivo:'Atractivo', ferry:'Ferry', combustible:'Combustible', comida:'Comida', otro:'Otro' };
+const LETRA = { camping:'⛺', sendero:'🥾', atractivo:'★', ferry:'⛴', combustible:'⛽', comida:'🍴', otro:'•', parada:'•' };
+// Senderos: la app organiza; el recorrido sin señal se sigue en Organic Maps con el GPX bajado de Wikiloc
+const esSendero = p => p && p.tipo === 'sendero';
+const linkWikiloc = p => ((p.links || []).find(l => /wikiloc\.com/i.test(l.u)) || {}).u || '';
+const geoLink = p => 'geo:' + p.lat + ',' + p.lng + '?q=' + p.lat + ',' + p.lng + '(' + encodeURIComponent(p.nombre || 'Sendero') + ')';
+const buscarWikiloc = s => 'https://www.google.com/search?q=' + encodeURIComponent('site:wikiloc.com senderismo ' + s.nombre);
+const senTxt = sen => [sen.km ? sen.km + ' km' : '', sen.desn ? '+' + sen.desn + ' m' : '', sen.dur || '', sen.tope ? 'volver antes de las ' + sen.tope : ''].filter(Boolean);
+const ORDEN_TIPOS = ['camping', 'sendero', 'combustible', 'comida', 'atractivo', 'ferry', 'otro'];
 const SEMILLA = [
   ['Valdivia', -39.817419, -73.2426102, 'Salida.'],
   ['Hornopirén', -41.9662408, -72.471219, 'Ferry Hornopirén – Caleta Gonzalo: reservar con anticipación en temporada alta.'],
@@ -740,7 +747,7 @@ function pintarInicio(){
       '<div class="grp-body">' +
       '<div class="grp-ficha">' + (s.notas ? esc(s.notas.split('\n')[0]) + ' ' : '') + '<button type="button" data-ver="' + esc(s.id) + '">Ficha de ' + esc(s.nombre) + '</button></div>' +
       (evs.length ? '<div class="evs">' + evs.map(filaEvento).join('') + '</div>' : '') +
-      '<div class="ev-acc"><button type="button" class="btn sm" data-nuevo-ev="' + esc(s.id) + '">+ Evento</button><button type="button" class="btn sm" data-buscar="' + esc(s.id) + '">Buscar cerca en Google Maps</button></div>' +
+      '<div class="ev-acc"><button type="button" class="btn sm" data-nuevo-ev="' + esc(s.id) + '">+ Evento</button><button type="button" class="btn sm" data-buscar="' + esc(s.id) + '">Buscar cerca en Google Maps</button><a class="btn sm" href="' + esc(buscarWikiloc(s)) + '" target="_blank" rel="noopener">🥾 Senderos en Wikiloc</a></div>' +
       (items.length ? '<div class="lugares">' + items.map(x => filaLugar(x.p, x.g)).join('') + '</div>'
         : '<div class="grp-vacio">' + (buscando ? 'Nada coincide aquí.' : 'Nada guardado cerca de ' + esc(s.nombre) + ' todavía. ') + (buscando ? '' : '<button type="button" data-nuevo-en="' + esc(s.id) + '">Agregar un lugar</button>') + '</div>') +
       '</div></section>';
@@ -1740,7 +1747,10 @@ const SUGERIDOS = ['Reservar ferry Hornopirén → Caleta Gonzalo', 'Padrón del
 const tareas = () => D.paradas.filter(p => p.tarea).sort((a, b) => (a.visitado - b.visitado) || a.pos - b.pos);
 function pintarPend(){
   const t = tareas(), hechas = t.filter(x => x.visitado).length;
-  $('#rutaPend').innerHTML = '<div class="card"><div class="card-head"><h2>Pendientes</h2>' + (t.length ? '<span class="dim small">' + hechas + ' de ' + t.length + ' listos</span>' : '') + '</div>' +
+  const sinGpx = lugares().filter(x => esSendero(x) && !(x.sen && x.sen.gpx));
+  $('#rutaPend').innerHTML = (sinGpx.length ? '<div class="card"><div class="card-head"><h2>🥾 GPX por bajar</h2><span class="dim small">' + sinGpx.length + '</span></div><p class="dim small" style="margin-top:-4px">Hazlo con wifi antes de salir: Wikiloc → Descargar → GPX, y ábrelo con Organic Maps en los dos teléfonos.</p>' +
+      sinGpx.map(x => '<div class="tarea"><label><input type="checkbox" data-gpx="' + esc(x.id) + '"><span>' + esc(x.nombre) + '</span></label>' + (linkWikiloc(x) ? '<a class="btn sm" href="' + esc(linkWikiloc(x)) + '" target="_blank" rel="noopener">Wikiloc</a>' : '') + '</div>').join('') + '</div>' : '') +
+    '<div class="card"><div class="card-head"><h2>Pendientes</h2>' + (t.length ? '<span class="dim small">' + hechas + ' de ' + t.length + ' listos</span>' : '') + '</div>' +
     '<form id="tNueva" class="toolbar"><input id="tTxt" placeholder="Ej: Comprar cadenas" style="flex:1 1 180px" aria-label="Nuevo pendiente"><button class="btn primary" type="submit">Agregar</button></form>' +
     (t.length ? t.map(x => '<div class="tarea' + (x.visitado ? ' hecha' : '') + '"><label><input type="checkbox" data-tk="' + esc(x.id) + '"' + (x.visitado ? ' checked' : '') + '><span>' + esc(x.nombre) + '</span></label><button class="x" type="button" data-tx="' + esc(x.id) + '" aria-label="Quitar ' + esc(x.nombre) + '">✕</button></div>').join('') : '<p class="dim" style="margin:6px 0 10px">Aún no hay pendientes.</p>') +
     (t.length ? '' : '<button class="btn" type="button" id="tSug">Agregar lista sugerida para la Carretera Austral</button>') +
@@ -1748,6 +1758,7 @@ function pintarPend(){
   const nueva = txt => { const p = nuevaParada({ tarea:true, enRuta:false, tipo:'otro', nombre:txt, pos:sigPos() }); tocar(p); D.paradas.push(p); };
   $('#tNueva').onsubmit = e => { e.preventDefault(); const v = $('#tTxt').value.trim(); if(!v) return; nueva(v); guardar(); pintarPend(); setTimeout(() => $('#tTxt').focus(), 30); };
   if($('#tSug')) $('#tSug').onclick = () => { SUGERIDOS.forEach(nueva); guardar(); pintarPend(); };
+  $('#rutaPend').querySelectorAll('[data-gpx]').forEach(c => c.onchange = () => { const x = D.paradas.find(p => p.id === c.dataset.gpx); if(x){ x.sen = Object.assign({}, x.sen, { gpx:true }); tocar(x); guardar(); pintarPend(); toast('GPX listo: ' + x.nombre, 'ok'); } });
   $('#rutaPend').querySelectorAll('[data-tk]').forEach(c => c.onchange = () => { const x = D.paradas.find(p => p.id === c.dataset.tk); if(x){ x.visitado = c.checked; tocar(x); guardar(); pintarPend(); } });
   $('#rutaPend').querySelectorAll('[data-tx]').forEach(b => b.onclick = () => { const x = D.paradas.find(p => p.id === b.dataset.tx); if(!x) return; borrar(x); guardar(); pintarPend(); toast('Quitado: ' + x.nombre, '', { t:'Deshacer', fn:() => { tocar(x); D.paradas.push(x); guardar(); pintarPend(); } }); });
 }
@@ -1822,6 +1833,13 @@ function ver(id){
   modal('<div class="modal-head"><div><div class="modal-kick">' + esc(kick) + '</div><h2>' + esc(p.nombre || 'Sin nombre') + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
     (p.enRuta ? '<button type="button" class="st-fechas' + (p.fecha ? '' : ' vacia') + '" id="vFechas" style="margin:0 0 8px">📅 ' + esc(rangoParada(p) || 'Poner llegada y partida') + '</button>' : '') +
     '<div class="hub-ks">' + [p.enRuta ? '' : fmtFecha(p.fecha), p.costo ? '$' + Number(p.costo).toLocaleString('es-CL') : ''].filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+    (esSendero(p) ? '<h3>Sendero</h3><div class="hub-ks">' + senTxt(p.sen || {}).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+      ((p.sen || {}).reserva ? '<p style="margin:6px 0 0"><b>Reserva:</b> ' + esc(p.sen.reserva) + '</p>' : '') +
+      '<label class="check" style="margin-top:8px"><input type="checkbox" id="vGpx"' + ((p.sen || {}).gpx ? ' checked' : '') + '> GPX bajado y abierto en Organic Maps</label>' +
+      ((p.sen || {}).gpx ? '' : '<div class="note warn" style="margin-top:6px">Antes de salir, con wifi: abre la ruta en Wikiloc → <b>Descargar</b> → <b>GPX</b> (cuenta gratis) y ábrelo con Organic Maps. Sin señal el link de Wikiloc no sirve.</div>') +
+      '<div class="acc" style="margin-top:8px">' + (linkWikiloc(p) ? '<a class="btn primary" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener">Abrir en Wikiloc</a>' : '') +
+      (conCoord(p) ? '<a class="btn" href="' + esc(geoLink(p)) + '">Abrir en Organic Maps</a>' : '') + '<button class="btn" type="button" id="vAviso">Avisar mi ruta</button></div>' +
+      '<p class="dim tiny" style="margin:6px 0 0">En el sendero no hay señal: avisa a alguien tu ruta y hora de regreso, y confirma con CONAF que esté abierto.</p>' : '') +
     (p.camping ? '<h3>Camping / alojamiento</h3><p style="margin:0">' + esc(p.camping) + '</p>' : '') +
     (p.tel ? '<h3>Teléfono</h3><div class="btn-row" style="align-items:center"><a class="btn primary sm" href="tel:' + esc(telMarcar(p.tel)) + '">📞 Llamar ' + esc(p.tel) + '</a>' + (telWhatsapp(p.tel) ? '<a class="btn sm" href="' + esc(telWhatsapp(p.tel)) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>' : '') +
     '<h3>Notas</h3>' + (p.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(p.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas todavía.</p>') +
@@ -1830,7 +1848,7 @@ function ver(id){
       (ml ? '<a class="btn primary ancho" href="' + esc(ml) + '" target="_blank" rel="noopener">Abrir en Google Maps</a>' : '') +
       (conCoord(p) ? '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">Cómo llegar</a><a class="btn" href="' + esc(waze(p)) + '" target="_blank" rel="noopener">Waze</a>' : '') +
       (p.enRuta ? '<button class="btn" type="button" id="vEvento">+ Evento</button>' : '') +
-      (p.enRuta && n ? '<button class="btn" type="button" id="vBuscar">Buscar cerca en Maps</button>' : '') +
+      (p.enRuta && n ? '<button class="btn" type="button" id="vBuscar">Buscar cerca en Maps</button><a class="btn" href="' + esc(buscarWikiloc(p)) + '" target="_blank" rel="noopener">🥾 Senderos en Wikiloc</a>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vCerca">' + (cerca ? cerca + (cerca === 1 ? ' lugar cerca' : ' lugares cerca') : 'Lugares cerca') + '</button>' : '') +
       (p.enRuta ? '<a class="btn" href="https://www.google.com/search?q=' + encodeURIComponent('estado camino ruta ' + p.nombre + ' vialidad') + '" target="_blank" rel="noopener">Estado del camino</a>' : '') +
       '<button class="btn" type="button" id="vComp">Compartir</button>' +
@@ -1844,6 +1862,11 @@ function ver(id){
   if($('#vBuscar')) $('#vBuscar').onclick = () => buscarCerca(p.id);
   if($('#vCerca')) $('#vCerca').onclick = () => { cerrarModal(); abrirGrupo(p.id); };
   $('#vComp').onclick = () => compartir(p);
+  if($('#vGpx')) $('#vGpx').onchange = e => { p.sen = Object.assign({}, p.sen, { gpx:e.target.checked }); tocar(p); guardar(); ver(p.id); refrescar(); };
+  if($('#vAviso')) $('#vAviso').onclick = async () => {
+    const t = 'Voy al sendero ' + p.nombre + (p.sen && p.sen.tope ? '. Debería volver antes de las ' + p.sen.tope : '') + '. Si no te escribo al salir, avisa a CONAF o al 133.' + (linkWikiloc(p) ? '\n' + linkWikiloc(p) : '');
+    try{ if(navigator.share){ await navigator.share({ text:t }); return; } await navigator.clipboard.writeText(t); toast('Copiado: pégalo en WhatsApp', 'ok'); }catch(e){}
+  };
   $('#vVis').onchange = e => { p.visitado = e.target.checked; tocar(p); guardar(); refrescar(); };
   if($('#vFechas')) $('#vFechas').onclick = () => elegirFechas(p.id, true);
   if($('#vFav')) $('#vFav').onchange = e => { p.fav = e.target.checked; tocar(p); guardar(); refrescar(); };
@@ -1874,13 +1897,20 @@ function editar(id, centro, pre){
   const p = orig ? JSON.parse(JSON.stringify(orig)) : nuevaParada(pre);
   if(!orig && centro){ p.lat = +centro.lat.toFixed(6); p.lng = +centro.lng.toFixed(6); }
   if(!orig && centro && centro.tipo){ p.tipo = centro.tipo; p.enRuta = false; }
-  const coordTxt = conCoord(p) ? p.lat + ', ' + p.lng : '';
+  const coordTxt = conCoord(p) ? p.lat + ', ' + p.lng : '', sen = p.sen || {};
   modal('<div class="modal-head"><h2>' + (orig ? 'Editar' : (p.enRuta ? 'Nueva parada de la ruta' : 'Nuevo lugar')) + '</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
     '<form id="fEd" class="grid2">' +
     '<label class="f span2">Nombre<input id="eNom" required value="' + esc(p.nombre) + '" placeholder="Ej: Camping Los Arrayanes"></label>' +
     '<label class="f span2">Tipo<select id="eTipo">' + Object.keys(TIPOS).map(k => '<option value="' + k + '"' + (k === p.tipo ? ' selected' : '') + '>' + TIPOS[k] + '</option>').join('') + '</select></label>' +
     '<label class="f span2">Ubicación (coordenadas o link de Google Maps)<input id="eCoord" value="' + esc(coordTxt) + '" placeholder="-45.5729, -72.0678 o pega un link" inputmode="text"></label>' +
     '<div class="span2 btn-row"><button class="btn sm" type="button" id="eAqui">Usar mi ubicación</button><span class="dim tiny" id="eCoordMsg" style="align-self:center"></span></div>' +
+    '<div class="span2 grid2 sen-box" id="eSenW"><div class="span2 sen-tit">🥾 Datos del sendero</div>' +
+      '<label class="f">Distancia (km)<input id="sKm" type="number" min="0" step="0.1" inputmode="decimal" value="' + esc(sen.km || '') + '" placeholder="15"></label>' +
+      '<label class="f">Desnivel (m)<input id="sDesn" type="number" min="0" step="10" inputmode="numeric" value="' + esc(sen.desn || '') + '" placeholder="1100"></label>' +
+      '<label class="f">Duración<input id="sDur" value="' + esc(sen.dur || '') + '" placeholder="7 h ida y vuelta"></label>' +
+      '<label class="f">Volver antes de las<input id="sTope" type="time" value="' + esc(sen.tope || '') + '"></label>' +
+      '<label class="f span2">Reserva o registro (CONAF, parque)<input id="sRes" value="' + esc(sen.reserva || '') + '" placeholder="Ej: registro en guardería, entrada $"></label>' +
+      '<label class="check span2"><input type="checkbox" id="sGpx"' + (sen.gpx ? ' checked' : '') + '> GPX bajado y abierto en Organic Maps (en los dos teléfonos)</label></div>' +
     '<details class="span2 mas-det"' + (orig || p.enRuta || p.tel || p.notas || p.camping ? ' open' : '') + '><summary>Más detalles <span class="dim small">fecha, noches, costo, teléfono, notas</span></summary><div class="grid2">' +
     '<label class="f"><span id="eFechaT">' + (p.enRuta ? 'Llegada' : 'Fecha') + '</span><input id="eFecha" type="date" value="' + esc(p.fecha) + '"></label>' +
     '<label class="f" id="eSalW">Partida<input id="eSal" type="date" value="' + esc(p.salida || salidaDe(p)) + '"></label>' +
@@ -1919,7 +1949,8 @@ function editar(id, centro, pre){
   };
   setTimeout(hintGrupo, 0); $('#eGrupo').addEventListener('change', hintGrupo); $('#eCoord').addEventListener('input', hintGrupo);
   verGrupo(); $('#eRuta').onchange = verGrupo;
-  $('#eTipo').onchange = e => { if(!orig){ $('#eRuta').checked = e.target.value === 'parada'; verGrupo(); } };
+  const verSen = () => $('#eSenW').classList.toggle('hidden', $('#eTipo').value !== 'sendero'); verSen();
+  $('#eTipo').onchange = e => { verSen(); if(!orig){ $('#eRuta').checked = e.target.value === 'parada'; verGrupo(); } };
   $('#eCoord').addEventListener('input', () => { const c = leerCoords($('#eCoord').value); $('#eCoordMsg').textContent = $('#eCoord').value && !c ? 'No reconozco coordenadas en ese texto.' : (c ? 'Ubicación: ' + c[0].toFixed(5) + ', ' + c[1].toFixed(5) : ''); });
   $('#eAqui').onclick = () => {
     if(miPos){ $('#eCoord').value = miPos[0].toFixed(6) + ', ' + miPos[1].toFixed(6); $('#eCoordMsg').textContent = 'Tomada del GPS.'; return; }
@@ -1939,6 +1970,7 @@ function editar(id, centro, pre){
     Object.assign(p, { nombre, tipo:$('#eTipo').value, fecha:$('#eFecha').value, salida:$('#eRuta').checked ? $('#eSal').value : '', enRuta:$('#eRuta').checked, lat:c ? c[0] : null, lng:c ? c[1] : null,
       grupo:$('#eRuta').checked ? '' : $('#eGrupo').value, noches:$('#eNoches').value, costo:$('#eCosto').value, camping:$('#eCamp').value.trim(), tel:$('#eTel').value.trim(), notas:$('#eNotas').value.trim(), visitado:$('#eVis').checked,
       links:links.map(l => ({ t:l.t.trim(), u:l.u.trim() })).filter(l => l.u) });
+    if(p.tipo === 'sendero') p.sen = { km:$('#sKm').value, desn:$('#sDesn').value, dur:$('#sDur').value.trim(), tope:$('#sTope').value, reserva:$('#sRes').value.trim(), gpx:$('#sGpx').checked };
     const salAntes = orig && orig.enRuta ? salidaDe(orig) : '', antesF = orig ? { fecha:orig.fecha, salida:orig.salida, noches:orig.noches } : null;
     if(orig){ Object.assign(orig, p); tocar(orig); } else { p.pos = sigPos(); tocar(p); D.paradas.push(p); }
     const g = orig || p;
@@ -1966,14 +1998,17 @@ function recibirCompartido(){
   let tel = ''; lineas = lineas.filter(l => { const t = esLineaTel(l); if(t && !tel){ tel = t; return false; } return !t; });
   if(!tel){ const m = todo.match(/(?:\+56|\+54)[\s.-]?\(?\d{1,3}\)?(?:[\s.-]?\d){6,8}/); if(m) tel = m[0].trim(); }
   const enUrl = url.match(/\/place\/([^/@?]+)/);
-  const nombre = (q.get('title') && !/^https?:/i.test(q.get('title')) ? q.get('title').trim() : lineas[0]) || (enUrl ? decodeURIComponent(enUrl[1].replace(/\+/g, ' ')) : '');
+  let nombre = (q.get('title') && !/^https?:/i.test(q.get('title')) ? q.get('title').trim() : lineas[0]) || (enUrl ? decodeURIComponent(enUrl[1].replace(/\+/g, ' ')) : '');
   const direccion = lineas.filter(l => l !== nombre).join(', ');
   const c = (q.get('geo') && leerCoords(q.get('geo'))) || leerCoords(todo);
-  const pre = { nombre, tel, notas:direccion, enRuta:false, tipo:/camping|camp\b|hostal|hostería|cabaña/i.test(todo) ? 'camping' : /copec|shell|petrobras|bencin|servicentro|aramco|ypf/i.test(todo) ? 'combustible' : /ferry|barcaza|transbordador/i.test(todo) ? 'ferry' : /restaur|caf[eé]|comida|picada|almac[eé]n|supermercado/i.test(todo) ? 'comida' : 'atractivo', links:url ? [{ t:/google|goo\.gl/i.test(url) ? 'Google Maps' : 'Link', u:url }] : [] };
+  const esRutaApp = /wikiloc\.com|alltrails\.com|komoot\.(com|de)/i.test(url);
+  if(esRutaApp && (!nombre || /^https?:/i.test(nombre) || /^(mira|look|check)/i.test(nombre))){ const sl = (url.split('?')[0].match(/\/([^/]+?)-\d{5,}\/?$/) || [])[1]; if(sl) nombre = decodeURIComponent(sl).replace(/-/g, ' ').replace(/^./, c => c.toUpperCase()); }
+  const pre = { nombre, tel, notas:direccion, enRuta:false, tipo:esRutaApp || /sendero|trekking|senderismo/i.test(todo) ? 'sendero' : /camping|camp\b|hostal|hostería|cabaña/i.test(todo) ? 'camping' : /copec|shell|petrobras|bencin|servicentro|aramco|ypf/i.test(todo) ? 'combustible' : /ferry|barcaza|transbordador/i.test(todo) ? 'ferry' : /restaur|caf[eé]|comida|picada|almac[eé]n|supermercado/i.test(todo) ? 'comida' : 'atractivo', links:url ? [{ t:/google|goo\.gl/i.test(url) ? 'Google Maps' : /wikiloc/i.test(url) ? 'Wikiloc' : /alltrails/i.test(url) ? 'AllTrails' : /komoot/i.test(url) ? 'Komoot' : 'Link', u:url }] : [] };
   if(c){ pre.lat = c[0]; pre.lng = c[1]; }
-  ir('catalogo');
+  ir('inicio');
   editar(null, null, pre);
   if(!$('#eRuta')) return;
+  if(pre.tipo === 'sendero') toast('Sendero: revisa que la ubicación sea el inicio del sendero y completa sus datos', '');
   if(c){ $('#eCoordMsg').textContent = 'Ubicación exacta tomada de Google Maps.'; if(tel || !navigator.onLine) return; }
   const busca = [nombre, direccion].filter(Boolean).join(', ');
   if(!busca || !navigator.onLine){ $('#eCoordMsg').textContent = navigator.onLine ? 'Agrega la ubicación: usa tu GPS o pega coordenadas.' : 'Sin señal: agrega la ubicación con tu GPS o más tarde.'; return; }
