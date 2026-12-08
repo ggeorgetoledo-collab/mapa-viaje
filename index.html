@@ -375,6 +375,11 @@ textarea{ min-height:100px; resize:vertical; }
 .ubi-acc{ display:grid; grid-template-columns:1fr 1.4fr; gap:8px; } .ubi-acc .btn{ min-height:50px; justify-content:center; }
 .ubi-linea{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; font-size:.86rem; color:var(--dim); }
 .ubi-linea button{ flex:none; border:1px solid var(--border); background:var(--card); border-radius:999px; padding:8px 14px; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; }
+.ruta-res{ background:var(--bg); border-radius:12px; padding:10px 12px; margin:0 0 12px; }
+.ruta-info{ margin:8px 0 0; line-height:1.45; }
+.chip.dif-facil{ background:#DFF1E4; color:#1d5b33; font-weight:800; } .chip.dif-moderado{ background:#FBEFD0; color:#6b4a07; font-weight:800; }
+.chip.dif-dificil, .chip.dif-muy, .chip.dif-expertos{ background:#F8DCDC; color:#7a1f1f; font-weight:800; }
+.chip.act{ font-weight:800; background:#EDE6D6; color:#4a3b1f; }
 .lg-maps.wk span{ font-size:1.2rem; line-height:1; }
 .wk-box{ margin-top:16px; padding-top:12px; border-top:1px solid var(--border); } .wk-box h3{ margin:0 0 8px; }
 .sen-box{ background:var(--bg); border-radius:10px; padding:10px; } .sen-tit{ font-weight:800; }
@@ -468,7 +473,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 53 · 7-dic-2026 · ir al inicio del sendero</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 54 · 8-dic-2026 · actividad, dificultad y resumen de cada ruta</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -520,6 +525,15 @@ const TIPOS = { parada:'Parada', camping:'Camping', sendero:'Sendero', atractivo
 const LETRA = { camping:'⛺', sendero:'🥾', atractivo:'★', ferry:'⛴', combustible:'⛽', comida:'🍴', otro:'•', parada:'•' };
 // Senderos: la app organiza; el recorrido sin señal se sigue en Organic Maps con el GPX bajado de Wikiloc
 const esSendero = p => p && p.tipo === 'sendero';
+const ACTIVIDADES = { pie:['🥾', 'A pie'], trekking:['🏔', 'Trekking'], correr:['🏃', 'Trail running'], bici:['🚴', 'Bicicleta'], mtb:['🚵', 'Mountain bike'], auto:['🚙', 'Auto / 4x4'], moto:['🏍', 'Moto'], kayak:['🛶', 'Kayak'], sup:['🏄', 'SUP'], bote:['🚤', 'Bote / navegación'], cabalgata:['🐎', 'Cabalgata'], nieve:['⛷', 'Raquetas / esquí'], otra:['🧭', 'Otra'] };
+// Escala de dificultad de Wikiloc y tipo de recorrido
+const DIFICULTADES = { facil:'Fácil', moderado:'Moderado', dificil:'Difícil', muy:'Muy difícil', expertos:'Solo expertos' };
+const RECORRIDOS = { circular:'Circular', idavuelta:'Ida y vuelta', ida:'Solo ida' };
+const recDeNombre = n => /circular/i.test(n || '') ? 'circular' : /ida y vuelta|ida-vuelta/i.test(n || '') ? 'idavuelta' : '';
+const actDe = p => ACTIVIDADES[(p.sen && p.sen.act) || 'pie'] || ACTIVIDADES.pie;
+// En los links largos de Wikiloc la actividad va en la dirección (…/rutas-kayak/…)
+const actDeLink = u => { const m = (u || '').match(/rutas-([a-z-]+)\//i); if(!m) return ''; const a = m[1];
+  return /kayak|canoa|piragu/.test(a) ? 'kayak' : /sup|paddle/.test(a) ? 'sup' : /montana|mtb|btt/.test(a) && /bici/.test(a) ? 'mtb' : /bici|ciclo/.test(a) ? 'bici' : /carrera|trail-running|running/.test(a) ? 'correr' : /4x4|coche|auto|todoterreno/.test(a) ? 'auto' : /moto/.test(a) ? 'moto' : /caballo|ecuestre/.test(a) ? 'cabalgata' : /esqui|raqueta|nieve/.test(a) ? 'nieve' : /barco|vela|navega/.test(a) ? 'bote' : /trekking|alpinismo|montanismo/.test(a) ? 'trekking' : 'pie'; };
 // Bajar el GPX: la página de la ruta en la web de Wikiloc (ahí está "Descargar → Archivo → GPX", gratis con cuenta).
 // En Android se fuerza Chrome, porque si se abre en la app de Wikiloc la descarga es de pago.
 const wikilocId = p => ((linkWikiloc(p).match(/loc\.wiki\/t\/(\d+)|wikiloc\.com\/[^?#]*?-(\d{5,})(?:[/?#]|$)|[?&]id=(\d+)/) || []).slice(1).find(Boolean)) || '';
@@ -534,7 +548,7 @@ const linkWikiloc = p => ((p.links || []).find(l => /wikiloc\.com|loc\.wiki/i.te
 const geoLink = p => 'geo:' + p.lat + ',' + p.lng + '?q=' + p.lat + ',' + p.lng + '(' + encodeURIComponent(p.nombre || 'Sendero') + ')';
 const wikilocMapa = (s, km) => { const dLa = km / 111, dLo = km / (111 * Math.cos(s.lat * Math.PI / 180)); return 'https://es.wikiloc.com/wikiloc/map.do?sw=' + encodeURIComponent((s.lat - dLa).toFixed(5) + ',' + (s.lng - dLo).toFixed(5)) + '&ne=' + encodeURIComponent((s.lat + dLa).toFixed(5) + ',' + (s.lng + dLo).toFixed(5)) + '&page=1'; };
 const buscarWikiloc = (s, km) => conCoord(s) ? wikilocMapa(s, km || 20) : 'https://www.google.com/search?q=' + encodeURIComponent('site:wikiloc.com senderismo ' + s.nombre);
-const senTxt = sen => [sen.km ? sen.km + ' km' : '', sen.desn ? '+' + sen.desn + ' m' : '', sen.dur || '', sen.tope ? 'volver antes de las ' + sen.tope : ''].filter(Boolean);
+const senTxt = sen => [RECORRIDOS[sen.rec] || '', sen.km ? sen.km + ' km' : '', sen.desn ? '+' + sen.desn + ' m' : '', sen.dur || '', sen.tope ? 'volver antes de las ' + sen.tope : ''].filter(Boolean);
 const ORDEN_TIPOS = ['camping', 'sendero', 'combustible', 'comida', 'atractivo', 'ferry', 'otro'];
 const SEMILLA = [
   ['Valdivia', -39.817419, -73.2426102, 'Salida.'],
@@ -708,8 +722,8 @@ function abrirGrupo(id){
   setTimeout(() => { const el = document.getElementById('g-' + id); if(el) el.scrollIntoView({ behavior:matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth', block:'start' }); }, 30);
 }
 function filaLugar(p, dg){
-  const sub = [TIPOS[p.tipo], dg && dg.d != null ? 'a ' + fmtKm(dg.d) : '', p.camping, p.visitado ? 'visitado' : '', (p.notas || '').split('\n')[0]].filter(Boolean).join(' · ');
-  return '<div class="lg-fila"><button type="button" class="lg' + (p.visitado ? ' vis' : '') + '" data-ver="' + esc(p.id) + '"><span class="lg-i ' + esc(p.tipo) + '" aria-hidden="true">' + (LETRA[p.tipo] || '•') + '</span><span class="lg-tx"><span class="lg-t">' + (p.fav ? '★ ' : '') + esc(p.nombre || 'Sin nombre') + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></button>' +
+  const sen = p.sen || {}, sub = [esSendero(p) ? [actDe(p)[1], DIFICULTADES[sen.dif], sen.km ? sen.km + ' km' : '', sen.dur].filter(Boolean).join(' · ') : TIPOS[p.tipo], dg && dg.d != null ? 'a ' + fmtKm(dg.d) : '', p.camping, p.visitado ? 'visitado' : '', (p.notas || '').split('\n')[0]].filter(Boolean).join(' · ');
+  return '<div class="lg-fila"><button type="button" class="lg' + (p.visitado ? ' vis' : '') + '" data-ver="' + esc(p.id) + '"><span class="lg-i ' + esc(p.tipo) + '" aria-hidden="true">' + (esSendero(p) ? actDe(p)[0] : LETRA[p.tipo] || '•') + '</span><span class="lg-tx"><span class="lg-t">' + (p.fav ? '★ ' : '') + esc(p.nombre || 'Sin nombre') + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></button>' +
     (gpxListo(p) && conCoord(p) ? '<a class="lg-maps wk" href="' + esc(urlOrganic(p)) + '" aria-label="Seguir ' + esc(p.nombre || 'sendero') + ' en Organic Maps"><span aria-hidden="true">🗺</span>Organic</a>' :
      esSendero(p) && linkWikiloc(p) ? '<a class="lg-maps wk" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener" aria-label="Abrir ' + esc(p.nombre || 'sendero') + ' en Wikiloc"><span aria-hidden="true">🥾</span>Wikiloc</a>' : btnMaps(p, 'lg-maps')) + '</div>';
 }
@@ -1857,7 +1871,8 @@ function ver(id){
   modal('<div class="modal-head"><div><div class="modal-kick">' + esc(kick) + '</div><h2>' + esc(p.nombre || 'Sin nombre') + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
     (p.enRuta ? '<button type="button" class="st-fechas' + (p.fecha ? '' : ' vacia') + '" id="vFechas" style="margin:0 0 8px">📅 ' + esc(rangoParada(p) || 'Poner llegada y partida') + '</button>' : '') +
     '<div class="hub-ks">' + [p.enRuta ? '' : fmtFecha(p.fecha), p.costo ? '$' + Number(p.costo).toLocaleString('es-CL') : ''].filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
-    (esSendero(p) ? '<h3>Sendero</h3><div class="hub-ks">' + senTxt(p.sen || {}).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+    (esSendero(p) ? '<div class="ruta-res"><div class="hub-ks"><span class="chip act">' + actDe(p).join(' ') + '</span>' + ((p.sen || {}).dif ? '<span class="chip dif-' + esc(p.sen.dif) + '">' + esc(DIFICULTADES[p.sen.dif] || '') + '</span>' : '') + senTxt(p.sen || {}).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+      ((p.sen || {}).info ? '<p class="ruta-info">' + esc(p.sen.info).replace(/\n/g, '<br>') + '</p>' : '<p class="dim tiny" style="margin:6px 0 0">Sin resumen todavía: agrégalo en Editar (agua, camping en ruta, accesos, lo que diga Wikiloc).</p>') + '</div>' +
       ((p.sen || {}).reserva ? '<p style="margin:6px 0 0"><b>Reserva:</b> ' + esc(p.sen.reserva) + '</p>' : '') +
       '<label class="check" style="margin-top:8px"><input type="checkbox" id="vGpx"' + ((p.sen || {}).gpx ? ' checked' : '') + '> GPX bajado y abierto en Organic Maps</label>' +
       ((p.sen || {}).gpx ? '' : '<div class="note warn" style="margin-top:6px">Antes de salir, con wifi: toca <b>⬇ Bajar GPX</b>, inicia sesión en Wikiloc (cuenta gratis) y toca <b>Descargar</b> → <b>Archivo</b> → <b>GPX</b>. Luego abre el archivo desde Descargas con Organic Maps.' + (linkWikiloc(p) ? '<a class="btn primary" style="width:100%;justify-content:center;margin-top:8px" href="' + esc(urlGpx(p)) + '" target="_blank" rel="noopener">⬇ Bajar GPX</a>' : '') + '</div>') +
@@ -1930,12 +1945,16 @@ function editar(id, centro, pre){
     '<label class="f span2">Tipo<select id="eTipo">' + Object.keys(TIPOS).map(k => '<option value="' + k + '"' + (k === p.tipo ? ' selected' : '') + '>' + TIPOS[k] + '</option>').join('') + '</select></label>' +
     '<label class="f span2">Ubicación (coordenadas o link de Google Maps)<input id="eCoord" value="' + esc(coordTxt) + '" placeholder="-45.5729, -72.0678 o pega un link" inputmode="text"></label>' +
     '<div class="span2 btn-row"><button class="btn sm" type="button" id="eAqui">Usar mi ubicación</button><span class="dim tiny" id="eCoordMsg" style="align-self:center"></span></div>' +
-    '<div class="span2 grid2 sen-box" id="eSenW"><div class="span2 sen-tit">🥾 Datos del sendero</div>' +
+    '<div class="span2 grid2 sen-box" id="eSenW"><div class="span2 sen-tit">🥾 Datos de la ruta</div>' +
+      '<label class="f span2">Actividad<select id="sAct">' + Object.entries(ACTIVIDADES).map(([k, v]) => '<option value="' + k + '"' + (k === (sen.act || actDeLink(((p.links || [])[0] || {}).u) || 'pie') ? ' selected' : '') + '>' + v[0] + ' ' + v[1] + '</option>').join('') + '</select></label>' +
+      '<label class="f">Dificultad<select id="sDif"><option value="">Sin dato</option>' + Object.entries(DIFICULTADES).map(([k, v]) => '<option value="' + k + '"' + (k === sen.dif ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
+      '<label class="f">Recorrido<select id="sRec"><option value="">Sin dato</option>' + Object.entries(RECORRIDOS).map(([k, v]) => '<option value="' + k + '"' + (k === (sen.rec || recDeNombre(p.nombre)) ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
       '<label class="f">Distancia (km)<input id="sKm" type="number" min="0" step="0.1" inputmode="decimal" value="' + esc(sen.km || '') + '" placeholder="15"></label>' +
       '<label class="f">Desnivel (m)<input id="sDesn" type="number" min="0" step="10" inputmode="numeric" value="' + esc(sen.desn || '') + '" placeholder="1100"></label>' +
       '<label class="f">Duración<input id="sDur" value="' + esc(sen.dur || '') + '" placeholder="7 h ida y vuelta"></label>' +
       '<label class="f">Volver antes de las<input id="sTope" type="time" value="' + esc(sen.tope || '') + '"></label>' +
       '<label class="f span2">Reserva o registro (CONAF, parque)<input id="sRes" value="' + esc(sen.reserva || '') + '" placeholder="Ej: registro en guardería, entrada $"></label>' +
+      '<label class="f span2">Resumen (agua, camping, accesos, lo que diga Wikiloc)<textarea id="sInfo" style="min-height:80px" placeholder="Subida exigente las primeras 2 h; agua en la laguna; sin sombra.">' + esc(sen.info || '') + '</textarea></label>' +
       '<label class="check span2"><input type="checkbox" id="sGpx"' + (sen.gpx ? ' checked' : '') + '> GPX bajado y abierto en Organic Maps (en los dos teléfonos)</label></div>' +
     '<details class="span2 mas-det"' + (orig || p.enRuta || p.tel || p.notas || p.camping ? ' open' : '') + '><summary>Más detalles <span class="dim small">fecha, noches, costo, teléfono, notas</span></summary><div class="grid2">' +
     '<label class="f"><span id="eFechaT">' + (p.enRuta ? 'Llegada' : 'Fecha') + '</span><input id="eFecha" type="date" value="' + esc(p.fecha) + '"></label>' +
@@ -1996,7 +2015,7 @@ function editar(id, centro, pre){
     Object.assign(p, { nombre, tipo:$('#eTipo').value, fecha:$('#eFecha').value, salida:$('#eRuta').checked ? $('#eSal').value : '', enRuta:$('#eRuta').checked, lat:c ? c[0] : null, lng:c ? c[1] : null,
       grupo:$('#eRuta').checked ? '' : $('#eGrupo').value, noches:$('#eNoches').value, costo:$('#eCosto').value, camping:$('#eCamp').value.trim(), tel:$('#eTel').value.trim(), notas:$('#eNotas').value.trim(), visitado:$('#eVis').checked,
       links:links.map(l => ({ t:l.t.trim(), u:l.u.trim() })).filter(l => l.u) });
-    if(p.tipo === 'sendero') p.sen = { km:$('#sKm').value, desn:$('#sDesn').value, dur:$('#sDur').value.trim(), tope:$('#sTope').value, reserva:$('#sRes').value.trim(), gpx:$('#sGpx').checked };
+    if(p.tipo === 'sendero') p.sen = { act:$('#sAct').value, dif:$('#sDif').value, rec:$('#sRec').value, info:$('#sInfo').value.trim(), km:$('#sKm').value, desn:$('#sDesn').value, dur:$('#sDur').value.trim(), tope:$('#sTope').value, reserva:$('#sRes').value.trim(), gpx:$('#sGpx').checked };
     const salAntes = orig && orig.enRuta ? salidaDe(orig) : '', antesF = orig ? { fecha:orig.fecha, salida:orig.salida, noches:orig.noches } : null;
     if(orig){ Object.assign(orig, p); tocar(orig); } else { p.pos = sigPos(); tocar(p); D.paradas.push(p); }
     const g = orig || p;
