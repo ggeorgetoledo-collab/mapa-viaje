@@ -375,6 +375,7 @@ textarea{ min-height:100px; resize:vertical; }
 .ubi-acc{ display:grid; grid-template-columns:1fr 1.4fr; gap:8px; } .ubi-acc .btn{ min-height:50px; justify-content:center; }
 .ubi-linea{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; font-size:.86rem; color:var(--dim); }
 .ubi-linea button{ flex:none; border:1px solid var(--border); background:var(--card); border-radius:999px; padding:8px 14px; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; }
+.lg-maps.wk span{ font-size:1.2rem; line-height:1; }
 .wk-box{ margin-top:16px; padding-top:12px; border-top:1px solid var(--border); } .wk-box h3{ margin:0 0 8px; }
 .sen-box{ background:var(--bg); border-radius:10px; padding:10px; } .sen-tit{ font-weight:800; }
 .ir-volver{ margin:-2px 0 12px; text-align:center; }
@@ -467,7 +468,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 49 · 7-dic-2026 · buscar directo en Wikiloc</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 50 · 7-dic-2026 · senderos abren Wikiloc</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -700,7 +701,7 @@ function abrirGrupo(id){
 function filaLugar(p, dg){
   const sub = [TIPOS[p.tipo], dg && dg.d != null ? 'a ' + fmtKm(dg.d) : '', p.camping, p.visitado ? 'visitado' : '', (p.notas || '').split('\n')[0]].filter(Boolean).join(' · ');
   return '<div class="lg-fila"><button type="button" class="lg' + (p.visitado ? ' vis' : '') + '" data-ver="' + esc(p.id) + '"><span class="lg-i ' + esc(p.tipo) + '" aria-hidden="true">' + (LETRA[p.tipo] || '•') + '</span><span class="lg-tx"><span class="lg-t">' + (p.fav ? '★ ' : '') + esc(p.nombre || 'Sin nombre') + '</span><br><span class="lg-s">' + esc(sub) + '</span></span></button>' +
-    btnMaps(p, 'lg-maps') + '</div>';
+    (esSendero(p) && linkWikiloc(p) ? '<a class="lg-maps wk" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener" aria-label="Abrir ' + esc(p.nombre || 'sendero') + ' en Wikiloc"><span aria-hidden="true">🥾</span>Wikiloc</a>' : btnMaps(p, 'lg-maps')) + '</div>';
 }
 function pintarInicio(){
   const r = rutaParadas(), sig = siguiente();
@@ -1858,8 +1859,8 @@ function ver(id){
     '<h3>Notas</h3>' + (p.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(p.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas todavía.</p>') +
     (p.links.length ? '<h3>Links</h3><div class="links-ver">' + p.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
     '<div class="acc">' +
-      (ml ? '<a class="btn primary ancho" href="' + esc(ml) + '" target="_blank" rel="noopener">Abrir en Google Maps</a>' : '') +
-      (conCoord(p) ? '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">Cómo llegar</a><a class="btn" href="' + esc(waze(p)) + '" target="_blank" rel="noopener">Waze</a>' : '') +
+      (ml && !esSendero(p) ? '<a class="btn primary ancho" href="' + esc(ml) + '" target="_blank" rel="noopener">Abrir en Google Maps</a>' : '') +
+      (conCoord(p) ? '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">' + (esSendero(p) ? 'Cómo llegar al inicio' : 'Cómo llegar') + '</a><a class="btn" href="' + esc(waze(p)) + '" target="_blank" rel="noopener">Waze</a>' : '') +
       (p.enRuta ? '<button class="btn" type="button" id="vEvento">+ Evento</button>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vBuscar">Buscar cerca en Maps</button><a class="btn" href="' + esc(buscarWikiloc(p)) + '" target="_blank" rel="noopener">🥾 Senderos en Wikiloc</a>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vCerca">' + (cerca ? cerca + (cerca === 1 ? ' lugar cerca' : ' lugares cerca') : 'Lugares cerca') + '</button>' : '') +
