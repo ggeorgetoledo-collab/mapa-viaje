@@ -468,7 +468,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 52 · 7-dic-2026 · seguir en Organic Maps</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 53 · 7-dic-2026 · ir al inicio del sendero</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -1862,7 +1862,8 @@ function ver(id){
       '<label class="check" style="margin-top:8px"><input type="checkbox" id="vGpx"' + ((p.sen || {}).gpx ? ' checked' : '') + '> GPX bajado y abierto en Organic Maps</label>' +
       ((p.sen || {}).gpx ? '' : '<div class="note warn" style="margin-top:6px">Antes de salir, con wifi: toca <b>⬇ Bajar GPX</b>, inicia sesión en Wikiloc (cuenta gratis) y toca <b>Descargar</b> → <b>Archivo</b> → <b>GPX</b>. Luego abre el archivo desde Descargas con Organic Maps.' + (linkWikiloc(p) ? '<a class="btn primary" style="width:100%;justify-content:center;margin-top:8px" href="' + esc(urlGpx(p)) + '" target="_blank" rel="noopener">⬇ Bajar GPX</a>' : '') + '</div>') +
       (gpxListo(p) && conCoord(p) ? '<a class="btn primary" style="width:100%;justify-content:center;margin-top:8px;min-height:54px;font-size:1.05rem" href="' + esc(urlOrganic(p)) + '">🗺 Seguir en Organic Maps</a><p class="dim tiny" style="margin:4px 0 0">Se abre en el inicio del sendero con la ruta que importaste. También está en Organic Maps → Marcadores y rutas.</p>' : '') +
-      '<div class="acc" style="margin-top:8px">' + (linkWikiloc(p) ? '<a class="btn' + (gpxListo(p) ? '' : ' primary') + '" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener">Abrir en Wikiloc</a>' : '') +
+      (conCoord(p) ? '<a class="btn primary" style="width:100%;justify-content:center;margin-top:8px;min-height:54px;font-size:1.05rem" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">🚗 Ir al inicio con Google Maps</a><p class="dim tiny" style="margin:4px 0 0">Inicio del sendero: ' + p.lat.toFixed(5) + ', ' + p.lng.toFixed(5) + ' · si no es el inicio real, corrígelo en Editar → Ubicación.</p>' : '<div class="note warn" style="margin-top:8px">Falta la ubicación del inicio: agrégala en Editar → Ubicación para poder ir con Google Maps.</div>') +
+      '<div class="acc" style="margin-top:8px">' + (linkWikiloc(p) ? '<a class="btn' + '" href="' + esc(linkWikiloc(p)) + '" target="_blank" rel="noopener">Abrir en Wikiloc</a>' : '') +
       (conCoord(p) && !gpxListo(p) ? '<a class="btn" href="' + esc(urlOrganic(p)) + '">Abrir en Organic Maps</a>' : '') + '<button class="btn" type="button" id="vAviso">Avisar mi ruta</button></div>' +
       '<p class="dim tiny" style="margin:6px 0 0">En el sendero no hay señal: avisa a alguien tu ruta y hora de regreso, y confirma con CONAF que esté abierto.</p>' : '') +
     (p.camping ? '<h3>Camping / alojamiento</h3><p style="margin:0">' + esc(p.camping) + '</p>' : '') +
@@ -1871,7 +1872,7 @@ function ver(id){
     (p.links.length ? '<h3>Links</h3><div class="links-ver">' + p.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
     '<div class="acc">' +
       (ml && !esSendero(p) ? '<a class="btn primary ancho" href="' + esc(ml) + '" target="_blank" rel="noopener">Abrir en Google Maps</a>' : '') +
-      (conCoord(p) ? '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">' + (esSendero(p) ? 'Cómo llegar al inicio' : 'Cómo llegar') + '</a><a class="btn" href="' + esc(waze(p)) + '" target="_blank" rel="noopener">Waze</a>' : '') +
+      (conCoord(p) ? (esSendero(p) ? '' : '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">Cómo llegar</a>') + '<a class="btn" href="' + esc(waze(p)) + '" target="_blank" rel="noopener">Waze</a>' : '') +
       (p.enRuta ? '<button class="btn" type="button" id="vEvento">+ Evento</button>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vBuscar">Buscar cerca en Maps</button><a class="btn" href="' + esc(buscarWikiloc(p)) + '" target="_blank" rel="noopener">🥾 Senderos en Wikiloc</a>' : '') +
       (p.enRuta && n ? '<button class="btn" type="button" id="vCerca">' + (cerca ? cerca + (cerca === 1 ? ' lugar cerca' : ' lugares cerca') : 'Lugares cerca') + '</button>' : '') +
