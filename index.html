@@ -375,6 +375,11 @@ textarea{ min-height:100px; resize:vertical; }
 .ubi-acc{ display:grid; grid-template-columns:1fr 1.4fr; gap:8px; } .ubi-acc .btn{ min-height:50px; justify-content:center; }
 .ubi-linea{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; font-size:.86rem; color:var(--dim); }
 .ubi-linea button{ flex:none; border:1px solid var(--border); background:var(--card); border-radius:999px; padding:8px 14px; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; }
+.grupo-box{ border:2px solid var(--border); border-radius:12px; padding:10px; }
+.grupo-aviso{ margin-top:8px; padding:10px 12px; border-radius:10px; font-size:.95rem; line-height:1.35; font-weight:600; }
+.grupo-aviso.ok{ background:#DFF1E4; color:#1d5b33; } .grupo-aviso.mal{ background:#FBE3C9; color:#7a3d06; border:2px solid #E49A4B; } .grupo-aviso.neutro{ background:var(--bg); color:var(--dim); }
+.grupo-aviso.sacude{ animation:sacude .4s; } @keyframes sacude{ 0%,100%{ transform:none; } 25%{ transform:translateX(-6px); } 75%{ transform:translateX(6px); } }
+@media (prefers-reduced-motion: reduce){ .grupo-aviso.sacude{ animation:none; } }
 .ruta-res{ background:var(--bg); border-radius:12px; padding:10px 12px; margin:0 0 12px; }
 .ruta-info{ margin:8px 0 0; line-height:1.45; }
 .chip.dif-facil{ background:#DFF1E4; color:#1d5b33; font-weight:800; } .chip.dif-moderado{ background:#FBEFD0; color:#6b4a07; font-weight:800; }
@@ -473,7 +478,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 54 · 8-dic-2026 · actividad, dificultad y resumen de cada ruta</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 55 · 8-dic-2026 · elegir la parada antes de guardar</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -1945,6 +1950,7 @@ function editar(id, centro, pre){
     '<label class="f span2">Tipo<select id="eTipo">' + Object.keys(TIPOS).map(k => '<option value="' + k + '"' + (k === p.tipo ? ' selected' : '') + '>' + TIPOS[k] + '</option>').join('') + '</select></label>' +
     '<label class="f span2">Ubicación (coordenadas o link de Google Maps)<input id="eCoord" value="' + esc(coordTxt) + '" placeholder="-45.5729, -72.0678 o pega un link" inputmode="text"></label>' +
     '<div class="span2 btn-row"><button class="btn sm" type="button" id="eAqui">Usar mi ubicación</button><span class="dim tiny" id="eCoordMsg" style="align-self:center"></span></div>' +
+    '<div class="span2 grupo-box" id="eGrupoW"><label class="f">¿A qué parada pertenece?<select id="eGrupo"><option value="">Automático: la parada más cercana</option>' + rutaParadas().filter(s => s.id !== p.id).map((s, i) => '<option value="' + esc(s.id) + '"' + (p.grupo === s.id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(s.nombre) + '</option>').join('') + '<option value="__sin">Ninguna por ahora</option></select></label><div class="grupo-aviso" id="eGrupoHint" role="status"></div></div>' +
     '<div class="span2 grid2 sen-box" id="eSenW"><div class="span2 sen-tit">🥾 Datos de la ruta</div>' +
       '<label class="f span2">Actividad<select id="sAct">' + Object.entries(ACTIVIDADES).map(([k, v]) => '<option value="' + k + '"' + (k === (sen.act || actDeLink(((p.links || [])[0] || {}).u) || 'pie') ? ' selected' : '') + '>' + v[0] + ' ' + v[1] + '</option>').join('') + '</select></label>' +
       '<label class="f">Dificultad<select id="sDif"><option value="">Sin dato</option>' + Object.entries(DIFICULTADES).map(([k, v]) => '<option value="' + k + '"' + (k === sen.dif ? ' selected' : '') + '>' + v + '</option>').join('') + '</select></label>' +
@@ -1960,7 +1966,6 @@ function editar(id, centro, pre){
     '<label class="f"><span id="eFechaT">' + (p.enRuta ? 'Llegada' : 'Fecha') + '</span><input id="eFecha" type="date" value="' + esc(p.fecha) + '"></label>' +
     '<label class="f" id="eSalW">Partida<input id="eSal" type="date" value="' + esc(p.salida || salidaDe(p)) + '"></label>' +
     '<label class="check span2"><input type="checkbox" id="eRuta" ' + (p.enRuta ? 'checked' : '') + '> Es una parada de la ruta (forma un grupo y se numera)</label>' +
-    '<label class="f span2" id="eGrupoW">Grupo<select id="eGrupo"><option value="">Automático: la parada más cercana</option>' + rutaParadas().filter(s => s.id !== p.id).map((s, i) => '<option value="' + esc(s.id) + '"' + (p.grupo === s.id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(s.nombre) + '</option>').join('') + '</select><span class="dim tiny" id="eGrupoHint" style="font-weight:600"></span></label>' +
     '<label class="f">Noches<input id="eNoches" type="number" min="0" step="1" value="' + esc(p.noches !== '' && p.noches != null ? p.noches : (p.fecha && p.salida ? difDias(p.fecha, p.salida) : '')) + '"></label>' +
     '<label class="f">Costo estimado ($)<input id="eCosto" type="number" min="0" step="500" value="' + esc(p.costo) + '"></label>' +
     '<label class="f span2">Camping / alojamiento<input id="eCamp" value="' + esc(p.camping) + '" placeholder="Nombre, precio por noche…"></label>' +
@@ -1984,13 +1989,23 @@ function editar(id, centro, pre){
   $('#eFecha').addEventListener('change', () => { if($('#eSal').value && $('#eSal').value < $('#eFecha').value) $('#eSal').value = $('#eFecha').value; nochesAuto(); });
   $('#eSal').addEventListener('change', nochesAuto);
   $('#eNoches').addEventListener('input', () => { const a = $('#eFecha').value, n = +$('#eNoches').value; if(a && $('#eNoches').value !== '') $('#eSal').value = sumarDias(a, n); });
+  // Estado de la parada: ok = reconocida o elegida; lejos = la más cercana está a más de 60 km; no = sin ubicación ni parada elegida
+  const estadoGrupo = () => {
+    const c = leerCoords($('#eCoord').value), sel = $('#eGrupo').value, r = rutaParadas().filter(x => x.id !== p.id);
+    if(sel === '__sin') return { e:'sin' };
+    if(sel){ const s2 = r.find(x => x.id === sel); return { e:'ok', s:s2, d:s2 && c ? hav(c, [s2.lat, s2.lng]) : null, mano:true }; }
+    if(!c) return { e:'no' };
+    let best = null; r.forEach(x => { const d = hav(c, [x.lat, x.lng]); if(!best || d < best.d - 1) best = { s:x, d }; });
+    return !best ? { e:'no' } : best.d > 60000 ? { e:'lejos', s:best.s, d:best.d } : { e:'ok', s:best.s, d:best.d };
+  };
   const hintGrupo = () => {
     const el = $('#eGrupoHint'); if(!el) return;
-    const c = leerCoords($('#eCoord').value), sel = $('#eGrupo').value, r = rutaParadas().filter(x => x.id !== p.id);
-    if(sel){ const s2 = r.find(x => x.id === sel); el.textContent = s2 && c ? 'Queda en ' + s2.nombre + ' (a ' + fmtKm(hav(c, [s2.lat, s2.lng])) + ')' : ''; return; }
-    if(!c){ el.textContent = 'Sin ubicación todavía: quedará en “Sin ubicación”.'; return; }
-    let best = null; r.forEach(x => { const d = hav(c, [x.lat, x.lng]); if(!best || d < best.d - 1) best = { x, d }; });
-    el.textContent = best ? 'Quedará en ' + best.x.nombre + ' (a ' + fmtKm(best.d) + ')' + (best.d > 60000 ? ' · está lejos de todas las paradas: revisa la ubicación' : '') : '';
+    const g = estadoGrupo(), n = g.s ? rutaParadas().indexOf(g.s) + 1 : 0, dist = g.d != null ? ' (a ' + fmtKm(g.d) + ')' : '';
+    el.className = 'grupo-aviso ' + (g.e === 'ok' ? 'ok' : g.e === 'sin' ? 'neutro' : 'mal');
+    el.innerHTML = g.e === 'ok' ? '✓ ' + (g.mano ? 'Asociado a ' : 'Se reconoció la parada ') + '<b>' + n + '. ' + esc(g.s.nombre) + '</b>' + dist + (g.mano ? '' : '. Si no es esa, elige otra arriba.')
+      : g.e === 'lejos' ? '⚠ <b>No se reconoció la parada.</b> La más cercana es ' + esc(g.s.nombre) + dist + ', demasiado lejos. Revisa la ubicación o elige la parada arriba.'
+      : g.e === 'sin' ? 'Quedará en «Sin parada» hasta que la asocies.'
+      : '⚠ <b>No se reconoció la parada:</b> el lugar no tiene ubicación. Elige la parada arriba.';
   };
   setTimeout(hintGrupo, 0); $('#eGrupo').addEventListener('change', hintGrupo); $('#eCoord').addEventListener('input', hintGrupo);
   verGrupo(); $('#eRuta').onchange = verGrupo;
@@ -2012,8 +2027,13 @@ function editar(id, centro, pre){
     const nombre = $('#eNom').value.trim(); if(!nombre){ $('#eNom').focus(); return; }
     const c = leerCoords($('#eCoord').value);
     if($('#eCoord').value.trim() && !c){ $('#eCoordMsg').textContent = 'Revisa la ubicación: no reconozco coordenadas.'; $('#eCoord').focus(); return; }
+    if(!$('#eRuta').checked && /no|lejos/.test(estadoGrupo().e)){
+      const el = $('#eGrupoHint'); el.classList.remove('sacude'); void el.offsetWidth; el.classList.add('sacude');
+      $('#eGrupoW').scrollIntoView({ block:'center', behavior:'smooth' }); $('#eGrupo').focus();
+      toast('Elige a qué parada pertenece antes de guardar (o «Ninguna por ahora»)', 'bad'); return;
+    }
     Object.assign(p, { nombre, tipo:$('#eTipo').value, fecha:$('#eFecha').value, salida:$('#eRuta').checked ? $('#eSal').value : '', enRuta:$('#eRuta').checked, lat:c ? c[0] : null, lng:c ? c[1] : null,
-      grupo:$('#eRuta').checked ? '' : $('#eGrupo').value, noches:$('#eNoches').value, costo:$('#eCosto').value, camping:$('#eCamp').value.trim(), tel:$('#eTel').value.trim(), notas:$('#eNotas').value.trim(), visitado:$('#eVis').checked,
+      grupo:$('#eRuta').checked || $('#eGrupo').value === '__sin' ? '' : $('#eGrupo').value, noches:$('#eNoches').value, costo:$('#eCosto').value, camping:$('#eCamp').value.trim(), tel:$('#eTel').value.trim(), notas:$('#eNotas').value.trim(), visitado:$('#eVis').checked,
       links:links.map(l => ({ t:l.t.trim(), u:l.u.trim() })).filter(l => l.u) });
     if(p.tipo === 'sendero') p.sen = { act:$('#sAct').value, dif:$('#sDif').value, rec:$('#sRec').value, info:$('#sInfo').value.trim(), km:$('#sKm').value, desn:$('#sDesn').value, dur:$('#sDur').value.trim(), tope:$('#sTope').value, reserva:$('#sRes').value.trim(), gpx:$('#sGpx').checked };
     const salAntes = orig && orig.enRuta ? salidaDe(orig) : '', antesF = orig ? { fecha:orig.fecha, salida:orig.salida, noches:orig.noches } : null;
