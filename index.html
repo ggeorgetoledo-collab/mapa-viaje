@@ -375,6 +375,25 @@ textarea{ min-height:100px; resize:vertical; }
 .ubi-acc{ display:grid; grid-template-columns:1fr 1.4fr; gap:8px; } .ubi-acc .btn{ min-height:50px; justify-content:center; }
 .ubi-linea{ display:flex; align-items:center; justify-content:space-between; gap:8px; margin:0 0 10px; font-size:.86rem; color:var(--dim); }
 .ubi-linea button{ flex:none; border:1px solid var(--border); background:var(--card); border-radius:999px; padding:8px 14px; font:inherit; font-weight:700; color:var(--primary-dark); cursor:pointer; }
+.cats{ display:flex; flex-direction:column; gap:6px; margin-top:8px; }
+.cat-h{ display:flex; justify-content:space-between; align-items:center; width:100%; min-height:48px; padding:8px 12px; border:1px solid var(--border); border-radius:10px; background:var(--card); font:inherit; font-weight:700; color:var(--text); cursor:pointer; text-align:left; }
+.cat-h.ab{ border-color:var(--primary); } .cat-n{ background:var(--bg); border-radius:999px; padding:2px 10px; font-size:.85rem; color:var(--dim); white-space:nowrap; }
+.cat-l{ margin:2px 0 4px 10px; }
+.bandeja{ background:#FBE3C9; border:2px solid #E49A4B; border-radius:12px; margin:0 0 16px; color:#7a3d06; }
+.bandeja-h{ display:flex; align-items:center; gap:8px; width:100%; min-height:52px; padding:10px 12px; border:none; background:none; font:inherit; color:inherit; cursor:pointer; text-align:left; }
+.bandeja-h span{ margin-left:auto; font-weight:700; font-size:.9rem; } .bandeja .lugares{ padding:0 10px 10px; }
+.asig{ display:flex; align-items:center; gap:8px; margin:4px 0 10px; font-size:.9rem; font-weight:700; } .asig select{ flex:1; }
+.filtro-sep{ display:inline-block; width:1px; align-self:stretch; background:var(--border); margin:0 2px; }
+.tags{ display:flex; flex-wrap:wrap; gap:6px; margin:0 0 10px; }
+.tg{ border:1px solid var(--border); background:var(--card); border-radius:999px; padding:7px 12px; font:inherit; font-size:.86rem; font-weight:600; color:var(--text); cursor:pointer; min-height:36px; }
+.tg.on{ background:var(--primary); border-color:var(--primary); color:#fff; } .tg.nueva{ border-style:dashed; color:var(--primary-dark); }
+.tag-nueva{ display:flex; gap:8px; margin:0 0 10px; } .tag-nueva input{ flex:1; }
+.links-red{ display:flex; flex-direction:column; gap:6px; }
+.lk{ display:flex; align-items:center; gap:10px; padding:10px 12px; border:1px solid var(--border); border-radius:10px; background:var(--card); color:var(--text); text-decoration:none; font-weight:600; }
+.lk-t{ flex:1; min-width:0; overflow-wrap:anywhere; }
+.ic{ width:30px; height:30px; border-radius:8px; display:flex; align-items:center; justify-content:center; font-size:.8rem; font-weight:800; flex:none; background:var(--bg); color:var(--text); }
+.ic.ig{ background:#F4C0D1; color:#72243E; } .ic.tt{ background:#1b1b1b; color:#fff; } .ic.yt{ background:#F7C1C1; color:#791F1F; } .ic.fb{ background:#B5D4F4; color:#0C447C; } .ic.x{ background:#1b1b1b; color:#fff; } .ic.wk{ background:#EDE6D6; } .ic.gm{ background:#DFF1E4; }
+.lg-i.link{ background:#E6F1FB; }
 .grupo-box{ border:2px solid var(--border); border-radius:12px; padding:10px; }
 .grupo-aviso{ margin-top:8px; padding:10px 12px; border-radius:10px; font-size:.95rem; line-height:1.35; font-weight:600; }
 .grupo-aviso.ok{ background:#DFF1E4; color:#1d5b33; } .grupo-aviso.mal{ background:#FBE3C9; color:#7a3d06; border:2px solid #E49A4B; } .grupo-aviso.neutro{ background:var(--bg); color:var(--dim); }
@@ -478,7 +497,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 55 · 8-dic-2026 · elegir la parada antes de guardar</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 56 · 8-dic-2026 · etiquetas, publicaciones y paradas ordenadas</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -526,8 +545,8 @@ try{ localStorage.setItem(VKEY, JSON.stringify(V)); }catch(e){}
 const SUF = sufijo(V.actual);
 const viajeActual = () => V.lista.find(v => v.id === V.actual);
 const KEY = 'ra_datos' + SUF;
-const TIPOS = { parada:'Parada', camping:'Camping', sendero:'Sendero', atractivo:'Atractivo', ferry:'Ferry', combustible:'Combustible', comida:'Comida', otro:'Otro' };
-const LETRA = { camping:'⛺', sendero:'🥾', atractivo:'★', ferry:'⛴', combustible:'⛽', comida:'🍴', otro:'•', parada:'•' };
+const TIPOS = { parada:'Parada', camping:'Camping', sendero:'Sendero', link:'Link / publicación', atractivo:'Atractivo', ferry:'Ferry', combustible:'Combustible', comida:'Comida', otro:'Otro' };
+const LETRA = { camping:'⛺', sendero:'🥾', link:'🔗', atractivo:'★', ferry:'⛴', combustible:'⛽', comida:'🍴', otro:'•', parada:'•' };
 // Senderos: la app organiza; el recorrido sin señal se sigue en Organic Maps con el GPX bajado de Wikiloc
 const esSendero = p => p && p.tipo === 'sendero';
 const ACTIVIDADES = { pie:['🥾', 'A pie'], trekking:['🏔', 'Trekking'], correr:['🏃', 'Trail running'], bici:['🚴', 'Bicicleta'], mtb:['🚵', 'Mountain bike'], auto:['🚙', 'Auto / 4x4'], moto:['🏍', 'Moto'], kayak:['🛶', 'Kayak'], sup:['🏄', 'SUP'], bote:['🚤', 'Bote / navegación'], cabalgata:['🐎', 'Cabalgata'], nieve:['⛷', 'Raquetas / esquí'], otra:['🧭', 'Otra'] };
@@ -554,7 +573,15 @@ const geoLink = p => 'geo:' + p.lat + ',' + p.lng + '?q=' + p.lat + ',' + p.lng 
 const wikilocMapa = (s, km) => { const dLa = km / 111, dLo = km / (111 * Math.cos(s.lat * Math.PI / 180)); return 'https://es.wikiloc.com/wikiloc/map.do?sw=' + encodeURIComponent((s.lat - dLa).toFixed(5) + ',' + (s.lng - dLo).toFixed(5)) + '&ne=' + encodeURIComponent((s.lat + dLa).toFixed(5) + ',' + (s.lng + dLo).toFixed(5)) + '&page=1'; };
 const buscarWikiloc = (s, km) => conCoord(s) ? wikilocMapa(s, km || 20) : 'https://www.google.com/search?q=' + encodeURIComponent('site:wikiloc.com senderismo ' + s.nombre);
 const senTxt = sen => [RECORRIDOS[sen.rec] || '', sen.km ? sen.km + ' km' : '', sen.desn ? '+' + sen.desn + ' m' : '', sen.dur || '', sen.tope ? 'volver antes de las ' + sen.tope : ''].filter(Boolean);
-const ORDEN_TIPOS = ['camping', 'sendero', 'combustible', 'comida', 'atractivo', 'ferry', 'otro'];
+const ORDEN_TIPOS = ['camping', 'sendero', 'combustible', 'comida', 'atractivo', 'ferry', 'link', 'otro'];
+const TIPOS_PL = { camping:'Camping', sendero:'Senderos', combustible:'Combustible', comida:'Comida', atractivo:'Atractivos', ferry:'Ferry', link:'Links y publicaciones', otro:'Otros' };
+// Etiquetas: se ponen y quitan con un toque en la ficha; sirven de filtro en el Catálogo
+const ETIQ_BASE = ['★ Imperdible', 'Día de lluvia', 'Gratis', 'Reservar', 'Con baño', 'Con niños', 'Pendiente'];
+const etiquetasTodas = () => { const t = new Set(ETIQ_BASE); D.paradas.forEach(p => (p.tags || []).forEach(x => t.add(x))); return [...t]; };
+// Redes y sitios: ícono y nombre del link
+const redDe = u => { const h = (u || '').toLowerCase();
+  return /instagram\.com|instagr\.am/.test(h) ? ['IG', 'Instagram', 'ig'] : /tiktok\.com/.test(h) ? ['TT', 'TikTok', 'tt'] : /youtu\.?be/.test(h) ? ['▶', 'YouTube', 'yt'] : /facebook\.com|fb\.watch|fb\.me/.test(h) ? ['f', 'Facebook', 'fb'] : /(^|\/\/|\.)x\.com|twitter\.com/.test(h) ? ['X', 'X', 'x'] : /threads\.net/.test(h) ? ['@', 'Threads', 'th'] : /wikiloc\.com|loc\.wiki/.test(h) ? ['🥾', 'Wikiloc', 'wk'] : /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps/.test(h) ? ['📍', 'Google Maps', 'gm'] : ['🌐', (h.match(/\/\/(?:www\.)?([^/]+)/) || [])[1] || 'Web', 'web']; };
+const esMapsLink = u => /google\.[a-z.]+\/maps|maps\.app\.goo\.gl|goo\.gl\/maps|maps\.google\./i.test(u || '');
 const SEMILLA = [
   ['Valdivia', -39.817419, -73.2426102, 'Salida.'],
   ['Hornopirén', -41.9662408, -72.471219, 'Ferry Hornopirén – Caleta Gonzalo: reservar con anticipación en temporada alta.'],
@@ -715,7 +742,9 @@ $('#btnOrdenar').onclick = () => {
 function refrescar(){ try{ pintarUbi(); }catch(e){} if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarRuta(); if(vista === 'ir') pintarIr(); if(vista === 'gastos') pintarGastos(); }
 
 /* ---------- catálogo ---------- */
-let tipoF = 'todo';
+let tipoF = 'todo', tagF = '', bandejaAb = false;
+let catAb = new Set(); try{ const a = JSON.parse(leerOpt('ra_catab' + SUF)); if(Array.isArray(a)) catAb = new Set(a); }catch(e){}
+const guardarCatAb = () => escribirOpt('ra_catab' + SUF, JSON.stringify([...catAb]));
 let abiertos = null; try{ const a = JSON.parse(leerOpt('ra_abiertos' + SUF)); if(Array.isArray(a)) abiertos = new Set(a); }catch(e){}
 const guardarAbiertos = () => escribirOpt('ra_abiertos' + SUF, JSON.stringify([...abiertos]));
 const siguiente = () => rutaParadas().find(p => !p.visitado) || null;
@@ -754,14 +783,18 @@ function pintarInicio(){
   if(pe){ const pd = document.createElement('div'); pd.innerHTML = '<button type="button" class="prox" data-ev="' + esc(pe.id) + '">' + calEv(pe) + '<span style="flex:1"><span class="prox-k">Próximo evento · ' + esc(cuandoEv(pe)) + '</span><span class="ev-t">' + esc(pe.nombre) + '</span><span class="ev-s">' + esc([pe.hora, paradaDe(pe) ? paradaDe(pe).nombre : ''].filter(Boolean).join(' · ')) + '</span></span></button>'; $('#letrero').appendChild(pd.firstChild); }
   // Filtros por tipo
   const q = $('#q').value.trim().toLowerCase();
-  const coincide = p => !q || (p.nombre + ' ' + p.notas + ' ' + p.camping + ' ' + TIPOS[p.tipo]).toLowerCase().includes(q);
+  const coincide = p => !q || (p.nombre + ' ' + p.notas + ' ' + p.camping + ' ' + TIPOS[p.tipo] + ' ' + (p.tags || []).join(' ')).toLowerCase().includes(q);
   const L = lugares().map(p => ({ p, g:grupoDe(p, r) })).filter(x => coincide(x.p) || (q && x.g && x.g.s.nombre.toLowerCase().includes(q)));
   const cuenta = {}; L.forEach(x => cuenta[x.p.tipo] = (cuenta[x.p.tipo] || 0) + 1);
   if(tipoF !== 'todo' && !cuenta[tipoF]) tipoF = 'todo';
   $('#filtros').innerHTML = [['todo', 'Todo', L.length]].concat(ORDEN_TIPOS.filter(t => cuenta[t]).map(t => [t, LETRA[t] + ' ' + TIPOS[t], cuenta[t]]))
     .map(f => '<button type="button" class="filtro' + (tipoF === f[0] ? ' on' : '') + '" data-tipo="' + f[0] + '" aria-pressed="' + (tipoF === f[0]) + '">' + esc(f[1]) + ' <b>' + f[2] + '</b></button>').join('');
-  const vis = L.filter(x => tipoF === 'todo' || x.p.tipo === tipoF);
-  const buscando = !!q || tipoF !== 'todo';
+  const ctag = {}; L.forEach(x => (x.p.tags || []).forEach(t => ctag[t] = (ctag[t] || 0) + 1));
+  if(tagF && !ctag[tagF]) tagF = '';
+  const tagsUs = etiquetasTodas().filter(t => ctag[t]);
+  if(tagsUs.length) $('#filtros').innerHTML += '<span class="filtro-sep" aria-hidden="true"></span>' + tagsUs.map(t => '<button type="button" class="filtro tagf' + (tagF === t ? ' on' : '') + '" data-tag="' + esc(t) + '" aria-pressed="' + (tagF === t) + '">🏷 ' + esc(t) + ' <b>' + ctag[t] + '</b></button>').join('');
+  const vis = L.filter(x => (tipoF === 'todo' || x.p.tipo === tipoF) && (!tagF || (x.p.tags || []).includes(tagF)));
+  const buscando = !!q || tipoF !== 'todo' || !!tagF;
 
   // Grupos en el orden de la ruta
   const porGrupo = {}; vis.forEach(x => { const k = x.g ? x.g.s.id : '_sin'; (porGrupo[k] = porGrupo[k] || []).push(x); });
@@ -774,35 +807,53 @@ function pintarInicio(){
     const abierto = buscando || abiertos.has(s.id);
     const evs = eventosDe(s);
     const sub = [rangoParada(s), evs.length ? evs.length + (evs.length === 1 ? ' evento' : ' eventos') : '', s.visitado ? 'visitada' : ''].filter(Boolean).join(' · ');
-    html += '<section class="grp' + (k === 0 ? ' pri' : '') + (k === visibles.length - 1 && !porGrupo._sin ? ' ult' : '') + (abierto ? ' abierto' : '') + '" id="g-' + esc(s.id) + '">' +
+    html += '<section class="grp' + (k === 0 ? ' pri' : '') + (k === visibles.length - 1 ? ' ult' : '') + (abierto ? ' abierto' : '') + '" id="g-' + esc(s.id) + '">' +
       '<div class="grp-n' + (s.visitado ? ' vis' : '') + '" aria-hidden="true">' + n + '</div>' +
       '<div class="grp-hw"><button type="button" class="grp-h" data-grp="' + esc(s.id) + '" aria-expanded="' + abierto + '"><span class="tx"><span class="grp-t">' + esc(s.nombre) + '</span>' + (sub ? '<br><span class="grp-s">' + esc(sub) + '</span>' : '') + '</span><span class="grp-cont' + ((buscando ? items.length : total) ? '' : ' cero') + '">' + (buscando ? items.length : total) + '</span></button>' + btnMaps(s, 'st-maps') + '</div>' +
       '<div class="grp-body">' +
       '<div class="grp-ficha">' + (s.notas ? esc(s.notas.split('\n')[0]) + ' ' : '') + '<button type="button" data-ver="' + esc(s.id) + '">Ficha de ' + esc(s.nombre) + '</button></div>' +
       (evs.length ? '<div class="evs">' + evs.map(filaEvento).join('') + '</div>' : '') +
       '<div class="ev-acc"><button type="button" class="btn sm" data-nuevo-ev="' + esc(s.id) + '">+ Evento</button><button type="button" class="btn sm" data-buscar="' + esc(s.id) + '">Buscar cerca en Google Maps</button><a class="btn sm" href="' + esc(buscarWikiloc(s)) + '" target="_blank" rel="noopener">🥾 Senderos en Wikiloc</a></div>' +
-      (items.length ? '<div class="lugares">' + items.map(x => filaLugar(x.p, x.g)).join('') + '</div>'
+      (items.length ? (buscando ? '<div class="lugares">' + items.map(x => filaLugar(x.p, x.g)).join('') + '</div>' : cats(s, items))
         : '<div class="grp-vacio">' + (buscando ? 'Nada coincide aquí.' : 'Nada guardado cerca de ' + esc(s.nombre) + ' todavía. ') + (buscando ? '' : '<button type="button" data-nuevo-en="' + esc(s.id) + '">Agregar un lugar</button>') + '</div>') +
       '</div></section>';
   });
   if(porGrupo._sin){
-    html += '<section class="grp sinub abierto" id="g-_sin"><div class="grp-n" aria-hidden="true">?</div><div class="grp-h" style="cursor:default"><span class="tx"><span class="grp-t">Sin ubicación</span><br><span class="grp-s">Edítalos y agrega coordenadas o un link de Maps para ordenarlos</span></span><span class="grp-cont">' + porGrupo._sin.length + '</span></div>' +
-      '<div class="grp-body"><div class="lugares">' + porGrupo._sin.map(x => filaLugar(x.p, null)).join('') + '</div></div></section>';
+    const n = porGrupo._sin.length, paradasOpt = r.map((x, i) => '<option value="' + esc(x.id) + '">' + (i + 1) + '. ' + esc(x.nombre) + '</option>').join('');
+    html = '<section class="bandeja' + (bandejaAb ? ' ab' : '') + '" id="g-_sin"><button type="button" class="bandeja-h" data-bandeja aria-expanded="' + bandejaAb + '">📥 <b>' + n + ' por ordenar</b><span>' + (bandejaAb ? 'Ocultar ▾' : 'Asignarles parada ▸') + '</span></button>' +
+      (bandejaAb ? '<div class="lugares">' + porGrupo._sin.map(x => filaLugar(x.p, null) + '<label class="asig">Parada:<select data-asig="' + esc(x.p.id) + '"><option value="">Elegir…</option>' + paradasOpt + '</select></label>').join('') + '</div>' : '') + '</section>' + html;
   }
   if(!html) html = '<div class="empty">' + (buscando ? 'Nada coincide con la búsqueda.' : 'Agrega paradas en Ruta para armar los grupos.') + '</div>';
   $('#grupos').innerHTML = html;
 }
+function cats(s, items){
+  const porTipo = {}; items.forEach(x => (porTipo[x.p.tipo] = porTipo[x.p.tipo] || []).push(x));
+  return '<div class="cats">' + ORDEN_TIPOS.filter(t => porTipo[t]).map(t => {
+    const k = s.id + ':' + t, ab = catAb.has(k), a = porTipo[t];
+    return '<button type="button" class="cat-h' + (ab ? ' ab' : '') + '" data-cat="' + esc(k) + '" aria-expanded="' + ab + '"><span>' + LETRA[t] + ' ' + esc(TIPOS_PL[t] || TIPOS[t]) + '</span><span class="cat-n">' + a.length + ' ' + (ab ? '▾' : '▸') + '</span></button>' +
+      (ab ? '<div class="lugares cat-l">' + a.map(x => filaLugar(x.p, x.g)).join('') + '</div>' : '');
+  }).join('') + '</div>';
+}
 $('#q').addEventListener('input', pintarInicio);
-$('#filtros').addEventListener('click', e => { const b = e.target.closest('[data-tipo]'); if(!b) return; tipoF = b.dataset.tipo; pintarInicio(); });
+$('#filtros').addEventListener('click', e => { const tg = e.target.closest('[data-tag]'); if(tg){ tagF = tagF === tg.dataset.tag ? '' : tg.dataset.tag; pintarInicio(); return; } const b = e.target.closest('[data-tipo]'); if(!b) return; tipoF = b.dataset.tipo; pintarInicio(); });
 $('#letrero').addEventListener('click', e => { const ev = e.target.closest('[data-ev]'); if(ev) verEvento(ev.dataset.ev); });
 $('#grupos').addEventListener('click', e => {
   const ev = e.target.closest('[data-ev]'); if(ev){ verEvento(ev.dataset.ev); return; }
   const v = e.target.closest('[data-ver]'); if(v){ ver(v.dataset.ver); return; }
   const ne = e.target.closest('[data-nuevo-ev]'); if(ne){ editarEvento(null, ne.dataset.nuevoEv); return; }
+  const ca = e.target.closest('[data-cat]'); if(ca){ const k = ca.dataset.cat; catAb.has(k) ? catAb.delete(k) : catAb.add(k); guardarCatAb(); pintarInicio(); return; }
+  if(e.target.closest('[data-bandeja]')){ bandejaAb = !bandejaAb; pintarInicio(); return; }
+  if(e.target.closest('[data-asig]')) return;
   const bu = e.target.closest('[data-buscar]'); if(bu){ buscarCerca(bu.dataset.buscar); return; }
   const nu = e.target.closest('[data-nuevo-en]'); if(nu){ editar(null, null, { enRuta:false, tipo:'camping', grupo:nu.dataset.nuevoEn }); return; }
   const h = e.target.closest('[data-grp]');
   if(h && !$('#q').value.trim() && tipoF === 'todo'){ const id = h.dataset.grp; abiertos.has(id) ? abiertos.delete(id) : abiertos.add(id); guardarAbiertos(); pintarInicio(); }
+});
+
+$('#grupos').addEventListener('change', e => {
+  const sel = e.target.closest('[data-asig]'); if(!sel || !sel.value) return;
+  const p = D.paradas.find(x => x.id === sel.dataset.asig), s = D.paradas.find(x => x.id === sel.value); if(!p || !s) return;
+  p.grupo = s.id; tocar(p); guardar(); refrescar(); toast(p.nombre + ' quedó en ' + s.nombre, 'ok');
 });
 
 /* ---------- ruta: paradas ordenables ---------- */
@@ -1876,6 +1927,9 @@ function ver(id){
   modal('<div class="modal-head"><div><div class="modal-kick">' + esc(kick) + '</div><h2>' + esc(p.nombre || 'Sin nombre') + '</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
     (p.enRuta ? '<button type="button" class="st-fechas' + (p.fecha ? '' : ' vacia') + '" id="vFechas" style="margin:0 0 8px">📅 ' + esc(rangoParada(p) || 'Poner llegada y partida') + '</button>' : '') +
     '<div class="hub-ks">' + [p.enRuta ? '' : fmtFecha(p.fecha), p.costo ? '$' + Number(p.costo).toLocaleString('es-CL') : ''].filter(Boolean).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
+    (p.tipo === 'link' && p.links.length ? '<a class="btn primary" style="width:100%;justify-content:center;margin:0 0 10px;min-height:54px;font-size:1.05rem" href="' + esc(linkSeguro(p.links[0].u)) + '" target="_blank" rel="noopener">' + redDe(p.links[0].u)[0] + ' Abrir en ' + esc(redDe(p.links[0].u)[1]) + '</a>' : '') +
+    (!p.enRuta ? '<div class="tags" id="vTags" aria-label="Etiquetas">' + etiquetasTodas().map(t => { const on = (p.tags || []).includes(t); return '<button type="button" class="tg' + (on ? ' on' : '') + '" data-tg="' + esc(t) + '" aria-pressed="' + on + '">' + esc(t) + (on ? ' ✕' : '') + '</button>'; }).join('') + '<button type="button" class="tg nueva" id="vTagN">+ Nueva</button></div>' +
+      '<div class="tag-nueva hidden" id="vTagW"><input id="vTagI" maxlength="24" placeholder="Ej: Atardecer"><button class="btn sm primary" type="button" id="vTagOk">Agregar</button></div>' : '') +
     (esSendero(p) ? '<div class="ruta-res"><div class="hub-ks"><span class="chip act">' + actDe(p).join(' ') + '</span>' + ((p.sen || {}).dif ? '<span class="chip dif-' + esc(p.sen.dif) + '">' + esc(DIFICULTADES[p.sen.dif] || '') + '</span>' : '') + senTxt(p.sen || {}).map(x => '<span class="chip">' + esc(x) + '</span>').join('') + '</div>' +
       ((p.sen || {}).info ? '<p class="ruta-info">' + esc(p.sen.info).replace(/\n/g, '<br>') + '</p>' : '<p class="dim tiny" style="margin:6px 0 0">Sin resumen todavía: agrégalo en Editar (agua, camping en ruta, accesos, lo que diga Wikiloc).</p>') + '</div>' +
       ((p.sen || {}).reserva ? '<p style="margin:6px 0 0"><b>Reserva:</b> ' + esc(p.sen.reserva) + '</p>' : '') +
@@ -1889,7 +1943,7 @@ function ver(id){
     (p.camping ? '<h3>Camping / alojamiento</h3><p style="margin:0">' + esc(p.camping) + '</p>' : '') +
     (p.tel ? '<h3>Teléfono</h3><div class="btn-row" style="align-items:center"><a class="btn primary sm" href="tel:' + esc(telMarcar(p.tel)) + '">📞 Llamar ' + esc(p.tel) + '</a>' + (telWhatsapp(p.tel) ? '<a class="btn sm" href="' + esc(telWhatsapp(p.tel)) + '" target="_blank" rel="noopener">WhatsApp</a>' : '') + '</div>' : '') +
     '<h3>Notas</h3>' + (p.notas ? '<p style="white-space:pre-wrap;margin:0">' + esc(p.notas) + '</p>' : '<p class="dim" style="margin:0">Sin notas todavía.</p>') +
-    (p.links.length ? '<h3>Links</h3><div class="links-ver">' + p.links.map(l => '<a href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener">' + esc(l.t || l.u) + '</a>').join('') + '</div>' : '') +
+    (p.links.length ? '<h3>Links y publicaciones</h3><div class="links-red">' + p.links.map(l => { const rd = redDe(l.u); return '<a class="lk" href="' + esc(linkSeguro(l.u)) + '" target="_blank" rel="noopener"><span class="ic ' + rd[2] + '" aria-hidden="true">' + rd[0] + '</span><span class="lk-t">' + esc(l.t && l.t !== 'Link' ? l.t : rd[1]) + '</span><span aria-hidden="true">↗</span></a>'; }).join('') + '</div>' : '') +
     '<div class="acc">' +
       (ml && !esSendero(p) ? '<a class="btn primary ancho" href="' + esc(ml) + '" target="_blank" rel="noopener">Abrir en Google Maps</a>' : '') +
       (conCoord(p) ? (esSendero(p) ? '' : '<a class="btn" href="' + esc(gmaps(p)) + '" target="_blank" rel="noopener">Cómo llegar</a>') + '<a class="btn" href="' + esc(waze(p)) + '" target="_blank" rel="noopener">Waze</a>' : '') +
@@ -1908,6 +1962,17 @@ function ver(id){
   if($('#vBuscar')) $('#vBuscar').onclick = () => buscarCerca(p.id);
   if($('#vCerca')) $('#vCerca').onclick = () => { cerrarModal(); abrirGrupo(p.id); };
   $('#vComp').onclick = () => compartir(p);
+  if($('#vTags')){
+    $('#vTags').addEventListener('click', e => {
+      if(e.target.closest('#vTagN')){ $('#vTagW').classList.remove('hidden'); $('#vTagI').focus(); return; }
+      const b = e.target.closest('[data-tg]'); if(!b) return;
+      const t = b.dataset.tg, a = p.tags || [], on = !a.includes(t);
+      p.tags = on ? a.concat(t) : a.filter(x => x !== t); tocar(p); guardar(); refrescar();
+      b.classList.toggle('on', on); b.setAttribute('aria-pressed', on); b.textContent = t + (on ? ' ✕' : '');
+    });
+    const nueva = () => { const t = $('#vTagI').value.trim(); if(!t) return; p.tags = [...new Set((p.tags || []).concat(t))]; tocar(p); guardar(); refrescar(); ver(p.id); toast('Etiqueta «' + t + '» agregada', 'ok'); };
+    $('#vTagOk').onclick = nueva; $('#vTagI').addEventListener('keydown', e => { if(e.key === 'Enter'){ e.preventDefault(); nueva(); } });
+  }
   if($('#vGpx')) $('#vGpx').onchange = e => { p.sen = Object.assign({}, p.sen, { gpx:e.target.checked }); tocar(p); guardar(); ver(p.id); refrescar(); };
   if($('#vAviso')) $('#vAviso').onclick = async () => {
     const t = 'Voy al sendero ' + p.nombre + (p.sen && p.sen.tope ? '. Debería volver antes de las ' + p.sen.tope : '') + '. Si no te escribo al salir, avisa a CONAF o al 133.' + (linkWikiloc(p) ? '\n' + linkWikiloc(p) : '');
@@ -2042,7 +2107,7 @@ function editar(id, centro, pre){
     const movidas = g.enRuta && g.fecha ? (salAntes ? correrSiguientes(g, difDias(salAntes, salidaDe(g) || g.fecha)) : empujarSiSuperpone(g)) : [];
     guardar(); cerrarModal(); refrescar(); calcularRuta();
     const dg = grupoDe(g);
-    if(movidas.length){ avisarCorrimiento(g, movidas, antesF); } else toast(g.enRuta ? (orig ? 'Cambios guardados' : 'Parada agregada al final de la ruta: ordénala en Ruta') : (dg ? 'Guardado en el grupo ' + dg.s.nombre : 'Guardado en Sin ubicación'), 'ok');
+    if(movidas.length){ avisarCorrimiento(g, movidas, antesF); } else toast(g.enRuta ? (orig ? 'Cambios guardados' : 'Parada agregada al final de la ruta: ordénala en Ruta') : (dg ? 'Guardado en el grupo ' + dg.s.nombre : 'Guardado en «Por ordenar» (arriba del Catálogo)'), 'ok');
     if(!g.enRuta && dg) abrirGrupo(dg.s.id);
   });
   setTimeout(() => { if(!orig) $('#eNom').focus(); }, 50);
@@ -2052,21 +2117,49 @@ function editar(id, centro, pre){
    Android entrega title/text/url. Maps comparte "Nombre\nDirección\nhttps://maps.app.goo.gl/…":
    ese link corto no trae coordenadas y no se puede abrir desde aquí, así que la ubicación
    se busca gratis en OpenStreetMap (Nominatim) con el nombre y la dirección. */
-function recibirCompartido(){
-  const q = new URLSearchParams(location.search);
+function destinoLink(q, url, nombre, texto){
+  const rd = redDe(url), r = rutaParadas(), sig = siguiente(), L = lugares().filter(x => x.tipo !== 'link');
+  const titulo = nombre && !/^https?:/i.test(nombre) ? nombre.slice(0, 80) : rd[1] + (sig ? ' · ' + sig.nombre : '');
+  const fila = x => { const g = grupoDe(x, r); return '<button type="button" class="gs" data-a="' + esc(x.id) + '" data-q="' + esc((x.nombre + ' ' + (g ? g.s.nombre : '')).toLowerCase()) + '"><span class="lg-i ' + esc(x.tipo) + '" aria-hidden="true">' + (esSendero(x) ? actDe(x)[0] : LETRA[x.tipo] || '•') + '</span><span class="tx"><span class="lg-t">' + esc(x.nombre) + '</span><br><span class="lg-s">' + esc(g ? g.s.nombre : 'Sin parada') + '</span></span></button>'; };
+  modal('<div class="modal-head"><div><div class="modal-kick">Link compartido</div><h2>¿Dónde guardo este link?</h2></div><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<div class="lk" style="margin-bottom:12px"><span class="ic ' + rd[2] + '" aria-hidden="true">' + rd[0] + '</span><span class="lk-t">' + esc(titulo) + '<br><span class="dim tiny">' + esc(url.slice(0, 60)) + '</span></span></div>' +
+    '<h3>Guardarlo suelto en una parada</h3><div class="grid2"><label class="f span2">Nombre<input id="dlN" value="' + esc(titulo) + '"></label>' +
+      '<label class="f span2">Parada<select id="dlP">' + r.map((x, i) => '<option value="' + esc(x.id) + '"' + (sig && x.id === sig.id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(x.nombre) + '</option>').join('') + '</select></label></div>' +
+      '<button class="btn primary" type="button" id="dlSuelto" style="width:100%;justify-content:center;margin-top:8px">Guardar en la parada</button>' +
+    (L.length ? '<h3>O agregarlo a un lugar guardado</h3><input id="dlBus" placeholder="Buscar lugar o parada" style="margin-bottom:6px"><div class="lugares" id="dlLista">' + L.map(fila).join('') + '</div>' : '') +
+    '<button class="btn" type="button" id="dlLugar" style="width:100%;justify-content:center;margin-top:14px">Es un lugar nuevo (buscar su ubicación)</button>');
+  $('#dlSuelto').onclick = () => {
+    const pid = $('#dlP').value, s = D.paradas.find(x => x.id === pid);
+    const p = nuevaParada({ enRuta:false, tipo:'link', nombre:$('#dlN').value.trim() || rd[1], notas:texto || '', grupo:pid, links:[{ t:rd[1], u:url }] });
+    p.lat = null; p.lng = null; p.pos = sigPos(); tocar(p); D.paradas.push(p); guardar(); cerrarModal(); refrescar();
+    catAb.add(pid + ':link'); guardarCatAb(); abiertos.add(pid); guardarAbiertos(); pintarInicio();
+    toast(rd[1] + ' guardado en ' + (s ? s.nombre : 'la parada'), 'ok', { t:'Ver', fn:() => ver(p.id) });
+  };
+  if($('#dlBus')) $('#dlBus').addEventListener('input', e => { const t = e.target.value.trim().toLowerCase(); document.querySelectorAll('#dlLista [data-a]').forEach(b => b.classList.toggle('hidden', !!t && !b.dataset.q.includes(t))); });
+  if($('#dlLista')) $('#dlLista').addEventListener('click', e => {
+    const b = e.target.closest('[data-a]'); if(!b) return; const x = D.paradas.find(y => y.id === b.dataset.a); if(!x) return;
+    x.links = (x.links || []).filter(l => l.u !== url).concat({ t:rd[1], u:url }); tocar(x); guardar(); cerrarModal(); refrescar();
+    toast('Link agregado a ' + x.nombre, 'ok', { t:'Ver', fn:() => ver(x.id) });
+  });
+  $('#dlLugar').onclick = () => { cerrarModal(); recibirCompartido(q, true); };
+}
+function recibirCompartido(qq, comoLugar){
+  const q = qq || new URLSearchParams(location.search);
   if(!q.has('text') && !q.has('url') && !q.has('title')) return;
-  history.replaceState(null, '', location.pathname);
+  if(!qq) history.replaceState(null, '', location.pathname);
   const todo = [q.get('title'), q.get('text'), q.get('url')].filter(Boolean).join('\n');
   const url = (todo.match(/https?:\/\/\S+/) || [''])[0];
-  let lineas = todo.split('\n').map(l => l.trim()).filter(l => l && !/^https?:\/\//i.test(l) && l !== url);
+  let lineas = todo.split('\n').map(l => l.replace(/https?:\/\/\S+/g, '').trim()).filter(l => l && l !== url);
   // Si el texto compartido trae un teléfono (WhatsApp, Chrome, a veces Maps), va a su campo y no a la dirección
   let tel = ''; lineas = lineas.filter(l => { const t = esLineaTel(l); if(t && !tel){ tel = t; return false; } return !t; });
   if(!tel){ const m = todo.match(/(?:\+56|\+54)[\s.-]?\(?\d{1,3}\)?(?:[\s.-]?\d){6,8}/); if(m) tel = m[0].trim(); }
   const enUrl = url.match(/\/place\/([^/@?]+)/);
   let nombre = (q.get('title') && !/^https?:/i.test(q.get('title')) ? q.get('title').trim() : lineas[0]) || (enUrl ? decodeURIComponent(enUrl[1].replace(/\+/g, ' ')) : '');
-  const direccion = lineas.filter(l => l !== nombre && !/@wikiloc|^[¡!]?\s*mira esta ruta/i.test(l)).join(', ');
+  const direccion = lineas.filter(l => l !== nombre && !/@wikiloc|^[¡!]?\s*mira esta ruta/i.test(l) && !/^\(.*\)$/.test(l)).join(', ');
   const c = (q.get('geo') && leerCoords(q.get('geo'))) || leerCoords(todo);
   const esRutaApp = esLinkRuta(url);
+  // Un link que no es de Maps ni de una app de rutas (Instagram, TikTok, YouTube, una web…): se pregunta dónde guardarlo
+  if(url && !comoLugar && !esMapsLink(url) && !esRutaApp && !c){ ir('inicio'); destinoLink(q, url, nombre, direccion); return; }
   // Wikiloc comparte "¡Mira esta ruta de @Wikiloc!\nhttps://loc.wiki/t/123… (Nombre de la ruta)": el nombre va entre paréntesis después del link
   const enParen = esRutaApp && (todo.match(/https?:\/\/\S+\s*\(([^)]{3,})\)/) || [])[1];
   if(enParen) nombre = enParen.trim();
