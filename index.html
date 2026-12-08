@@ -343,6 +343,31 @@ textarea{ min-height:100px; resize:vertical; }
 .st-s{ white-space:pre-line; }
 .monto{ font-size:1.6rem !important; font-weight:800; font-variant-numeric:tabular-nums; }
 @media (prefers-reduced-motion: reduce){ *{ transition:none !important; } }
+/* v41: interfaz más cómoda */
+#barra{ padding:6px 8px calc(6px + env(safe-area-inset-bottom)); }
+#barra .in{ gap:2px; }
+#barra button, #barra button:not(.on):not(.nuevo){ border:none; height:54px; border-radius:12px; color:rgba(255,255,255,.78); }
+#barra button.on{ background:rgba(255,255,255,.22); color:#fff; }
+#barra button span{ font-size:.78rem; }
+#v-inicio main{ padding-bottom:76px; }
+#lista .st{ padding:6px 0; min-height:56px; }
+#lista .st-n{ width:34px; height:34px; font-size:.92rem; }
+#lista .st{ background-position:15px 0; }
+#lista .st:first-child{ background-position:15px 50%; }
+.st-fl{ display:block; border:none; background:none; padding:2px 0; margin:0; font:inherit; font-size:.84rem; font-weight:600; color:var(--dim); cursor:pointer; text-align:left; min-height:28px; }
+.st-fl.vacia{ color:var(--primary-dark); font-weight:700; }
+.st-maps.solo{ font-size:0; width:44px; gap:0; }
+.st-maps.solo svg{ width:22px; height:22px; }
+#lista .asa{ display:none; }
+#lista.ordenando .asa{ display:flex; }
+#lista.ordenando .st-maps{ display:none; }
+.g-edp{ border:none; background:none; padding:4px 0 0; font:inherit; font-size:.82rem; font-weight:700; color:var(--primary-dark); text-decoration:underline; text-underline-offset:3px; cursor:pointer; }
+.ir-acc{ display:grid; grid-template-columns:1fr 1fr; gap:10px; margin:0 0 10px; }
+.ir-acc .btn{ min-height:56px; font-size:1.05rem; justify-content:center; }
+.mas-det{ border-top:1px solid var(--border); padding-top:10px; }
+.mas-det > summary{ cursor:pointer; font-weight:700; color:var(--primary-dark); padding:6px 0; }
+.mas-det > summary .dim{ display:block; font-weight:500; }
+.mas-det[open] > summary{ margin-bottom:8px; }
 </style>
 </head>
 <body>
@@ -368,8 +393,8 @@ textarea{ min-height:100px; resize:vertical; }
     <div id="rutaItin" class="hidden"></div>
     <div id="rutaPend" class="hidden"></div>
     <div class="card" id="rutaParadas">
-      <div class="card-head"><h2>Paradas de la ruta</h2><button class="btn primary sm" type="button" id="btnNuevaParada">+ Parada</button></div>
-      <p class="dim small" style="margin-top:-4px">Cada parada forma un grupo en el catálogo: los lugares que guardes quedan en la parada más cercana. Para cambiar el orden, arrastra desde los seis puntos.</p>
+      <div class="card-head"><h2>Paradas de la ruta</h2><div class="btn-row"><button class="btn sm" type="button" id="btnOrdenar" aria-pressed="false">Ordenar</button><button class="btn primary sm" type="button" id="btnNuevaParada">+ Parada</button></div></div>
+      <p class="dim small" id="rutaAyuda" style="margin-top:-4px">Los lugares que guardes quedan en la parada más cercana.</p>
       <div id="lista"></div>
     </div>
   </main>
@@ -389,7 +414,7 @@ textarea{ min-height:100px; resize:vertical; }
 <section id="v-gastos" class="hidden">
   <main>
     <div class="card" id="gResumen"></div>
-    <div class="btn-row" style="margin-bottom:16px"><button class="btn primary" type="button" id="bGasto" style="flex:1">+ Gasto</button><button class="btn" type="button" id="bPres">Presupuesto</button></div>
+    <div class="btn-row" style="margin-bottom:16px"><button class="btn primary" type="button" id="bGasto" style="flex:1;min-height:52px;font-size:1.05rem">+ Gasto</button></div>
     <div class="card" id="gmBox"></div>
     <div id="gLista"></div>
     <div class="btn-row" style="margin-top:8px"><button class="btn sm" type="button" id="bGCsv">Exportar gastos (CSV)</button></div>
@@ -425,7 +450,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 40 · 7-dic-2026 · teléfono de contacto</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 41 · 7-dic-2026 · interfaz más cómoda</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <h3>Zona de riesgo</h3>
       <div class="btn-row"><button class="btn danger" type="button" id="btnReset">Volver a la ruta original</button></div>
@@ -606,6 +631,7 @@ function ir(v){
   $('#bIr').classList.toggle('on', v === 'ir');
   $('#bGastos').classList.toggle('on', v === 'gastos');
   $('#bNuevo').classList.toggle('hidden', v !== 'inicio');
+  if(v !== 'ruta' && $('#lista').classList.contains('ordenando')) $('#btnOrdenar').click();
   if(v === 'gastos'){ pintarGastos(); pintarGm(); if(gmOk() && navigator.onLine) revisarCorreos(true); }
   if(v === 'ir'){ $('#irQ').value = ''; pintarIr(); }
   $('#bMas').classList.toggle('on', v === 'mas' || v === 'grupo');
@@ -619,6 +645,13 @@ function ir(v){
 document.addEventListener('click', e => { const g = e.target.closest('[data-go]'); if(g) ir(g.dataset.go); });
 $('#bNuevo').onclick = () => editar(null, null, { enRuta:false, tipo:'atractivo' });
 $('#btnNuevaParada').onclick = () => editar(null, null, { enRuta:true, tipo:'parada' });
+$('#btnOrdenar').onclick = () => {
+  const on = !$('#lista').classList.contains('ordenando');
+  $('#lista').classList.toggle('ordenando', on);
+  $('#btnOrdenar').classList.toggle('primary', on); $('#btnOrdenar').setAttribute('aria-pressed', on);
+  $('#btnOrdenar').textContent = on ? 'Listo' : 'Ordenar';
+  $('#rutaAyuda').textContent = on ? 'Arrastra cada parada desde los seis puntos. Toca “Listo” al terminar.' : 'Los lugares que guardes quedan en la parada más cercana.';
+};
 function refrescar(){ if(vista === 'inicio') pintarInicio(); if(vista === 'ruta') pintarRuta(); if(vista === 'ir') pintarIr(); if(vista === 'gastos') pintarGastos(); }
 
 /* ---------- catálogo ---------- */
@@ -720,7 +753,7 @@ function pintarLista(){
     const ben = avisoBencina(p);
     const sub = [cerca ? cerca + (cerca === 1 ? ' lugar' : ' lugares') : '', conCoord(p) ? '' : 'sin ubicación: no forma grupo'].filter(Boolean).join(' · ') + (ben ? (cerca || !conCoord(p) ? '\n' : '') + ben.txt : '');
     return '<div class="st"><div class="st-n' + (p.visitado ? ' vis' : '') + '">' + (n || '•') + '</div>' +
-      '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + '</div><button type="button" class="st-fechas' + (p.fecha ? '' : ' vacia') + '" data-fechas="' + p.id + '">📅 ' + esc(rangoParada(p) || 'Poner llegada y partida') + '</button>' + (sub ? '<div class="st-s">' + esc(sub) + '</div>' : '') + '</div>' + btnMaps(p, 'st-maps') +
+      '<div class="st-main" data-ver="' + p.id + '"><div class="st-t">' + esc(p.nombre || 'Sin nombre') + '</div><button type="button" class="st-fl' + (p.fecha ? '' : ' vacia') + '" data-fechas="' + p.id + '">' + esc(rangoParada(p) || '+ fechas') + '</button>' + (sub ? '<div class="st-s">' + esc(sub) + '</div>' : '') + '</div>' + btnMaps(p, 'st-maps solo') +
       '<button type="button" class="asa" data-drag="' + i + '" aria-label="Mover ' + esc(p.nombre || 'parada') + ': arrastra, o usa las flechas del teclado"><svg viewBox="0 0 24 24"><circle cx="9" cy="6" r="1.6"/><circle cx="15" cy="6" r="1.6"/><circle cx="9" cy="12" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="9" cy="18" r="1.6"/><circle cx="15" cy="18" r="1.6"/></svg></button></div>';
   }).join('');
   $('#lista').innerHTML = filas || '<div class="empty">Aún no hay paradas. Toca “+ Parada”.</div>';
@@ -782,8 +815,14 @@ function pintarIr(){
   const r = rutaParadas(), sig = siguiente(), q = $('#irQ').value.trim().toLowerCase();
   if(sig && !q){
     const rd = rutaDesde(sig);
-    $('#irSig').innerHTML = '<a class="senal ir-grande" href="' + esc(navUrl(sig)) + '" target="_blank" rel="noopener"><svg class="senal-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M5 10.5L12 4l7 6.5"/></svg><span style="flex:1"><small>Navegar a la próxima parada</small><span class="senal-n" style="display:block">' + esc(sig.nombre) + '</span></span></a>' +
+    $('#irSig').innerHTML = '<a class="senal ir-grande" href="' + esc(navUrl(sig)) + '" target="_blank" rel="noopener"><svg class="senal-flecha" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 21V4M5 10.5L12 4l7 6.5"/></svg><span style="flex:1"><small>Próxima parada · ' + (r.indexOf(sig) + 1) + ' de ' + r.length + '</small><span class="senal-n" style="display:block">' + esc(sig.nombre) + '</span></span></a>' +
+      '<div class="ir-acc"><a class="btn primary" href="' + esc(navUrl(sig)) + '" target="_blank" rel="noopener">Navegar</a><button class="btn" type="button" id="irLlegue">✓ Llegué</button></div>' +
       (rd.n > 1 ? '<a class="btn ir-ruta" href="' + esc(rd.url) + '" target="_blank" rel="noopener">Ver en Maps las próximas ' + rd.n + ' paradas, hasta ' + esc(rd.dest.nombre) + '</a>' : '');
+    $('#irLlegue').onclick = () => {
+      sig.visitado = true; tocar(sig); guardar(); pintarIr();
+      const nx = siguiente();
+      toast('Llegaste a ' + sig.nombre + (nx ? '. Sigue: ' + nx.nombre : ''), 'ok', { t:'Deshacer', fn:() => { sig.visitado = false; tocar(sig); guardar(); refrescar(); } });
+    };
   } else $('#irSig').innerHTML = '';
   const ok = p => conCoord(p) && (!q || (p.nombre + ' ' + p.notas + ' ' + TIPOS[p.tipo]).toLowerCase().includes(q));
   const fila = (p, ico, sub) => '<a class="dest" href="' + esc(navUrl(p)) + '" target="_blank" rel="noopener">' + ico + '<span class="tx"><span class="t">' + esc(p.nombre || 'Sin nombre') + '</span>' + (sub ? '<span class="s">' + esc(sub) + '</span>' : '') + '</span></a>';
@@ -1043,7 +1082,7 @@ function pintarGastos(){
   const comp = G2.filter(g => g.pago in pago).reduce((a, g) => a + g.monto, 0), dif = pago[n1] - comp / 2;
   const dias = new Set(G2.map(g => g.fecha).filter(Boolean)).size;
   $('#gResumen').innerHTML = '<div class="g-tot"><div><div class="dim small" style="font-weight:700">Gastado</div><div class="g-num">' + clp(tot) + '</div></div>' +
-    (meta ? '<div style="text-align:right"><div class="g-de">de ' + clp(meta) + '</div><div style="font-weight:800;color:' + (pc > 1 ? 'var(--bad)' : 'var(--ok)') + '">' + (pc > 1 ? 'Te pasaste por ' + clp(tot - meta) : 'Quedan ' + clp(meta - tot)) + '</div></div>' : '<button class="btn sm" type="button" id="gPonerP">Poner presupuesto</button>') + '</div>' +
+    (meta ? '<div style="text-align:right"><div class="g-de">de ' + clp(meta) + '</div><div style="font-weight:800;color:' + (pc > 1 ? 'var(--bad)' : 'var(--ok)') + '">' + (pc > 1 ? 'Te pasaste por ' + clp(tot - meta) : 'Quedan ' + clp(meta - tot)) + '</div><button class="g-edp" type="button" id="gPonerP">Editar presupuesto</button></div>' : '<button class="btn sm" type="button" id="gPonerP">Poner presupuesto</button>') + '</div>' +
     (meta ? '<div class="barra-p' + clase + '"><i style="width:' + Math.min(100, pc * 100).toFixed(1) + '%"></i></div><div class="dim tiny">' + Math.round(pc * 100) + '% del presupuesto' + (dias ? ' · ' + clp(tot / dias) + ' por día en ' + dias + (dias === 1 ? ' día' : ' días') : '') + '</div>' + ritmoPresupuesto(tot, meta) : '') +
     (rendimiento() ? '<div class="g-cat"><span class="lg-i" aria-hidden="true">⛽</span><div class="tx"><div>Rendimiento real: <b>' + rendimiento().kml.toLocaleString('es-CL', { maximumFractionDigits:1 }) + ' km/L</b></div><div class="dim small">' + rendimiento().n + ' cargas · ' + Math.round(rendimiento().km).toLocaleString('es-CL') + ' km recorridos</div></div></div>' : '') +
     Object.keys(CATG).filter(k => porCat[k] || (P && P.montos && +P.montos[k])).map(k => {
@@ -1066,7 +1105,6 @@ function pintarGastos(){
 }
 $('#gLista').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if(b) editarGasto(b.dataset.g); });
 $('#bGasto').onclick = () => editarGasto(null);
-$('#bPres').onclick = () => editarPresupuesto();
 $('#bGCsv').onclick = () => {
   const filas = [['Fecha','Monto','Categoría','Detalle','Parada','Pagó']].concat(gastos().slice().sort((a, b) => (a.fecha || '').localeCompare(b.fecha || '')).map(g => { const par = D.paradas.find(x => x.id === g.grupo && x.enRuta); return [g.fecha, Math.round(g.monto), (CATG[g.cat] || CATG.otros)[1], g.nombre, par ? par.nombre : '', g.pago]; }));
   descargar('gastos-ruta-austral-' + hoyISO() + '.csv', '﻿' + filas.map(f => f.map(csvCampo).join(',')).join('\n'), 'text/csv'); toast('CSV de gastos descargado', 'ok');
@@ -1383,6 +1421,7 @@ function pintarGm(){
     '<li>En console.cloud.google.com, en el proyecto de Gestión Sindical, entra a <i>APIs y servicios → Biblioteca</i> y habilita <b>Gmail API</b>.</li>' +
     '<li>En <i>Pantalla de consentimiento de OAuth → Permisos</i>, agrega <code>gmail.readonly</code>, y en <i>Usuarios de prueba</i> agrega el correo de cada persona que lo vaya a usar (el tuyo y el de quien viaja contigo).</li>' +
     '<li>Vuelve aquí y toca <b>Conectar Gmail</b>. Google dirá que la app no está verificada: es tu app, toca Continuar.</li></ol></details>';
+  if(!gmOk() && !mail && !pend.length && !gmEstado.msg){ const d = document.createElement('details'); d.className = 'small'; d.innerHTML = '<summary style="cursor:pointer;font-weight:700;color:var(--primary-dark)">Cómo funciona</summary>'; [...box.children].slice(1).forEach(n => d.appendChild(n)); box.appendChild(d); }
   $('#gmRev').onclick = () => revisarCorreos(false);
   $('#gmQuien').onchange = e => escribirOpt('ra_gm_quien', e.target.value);
   $('#gmExtraOk').onclick = () => { escribirOpt('ra_gm_extra', $('#gmExtra').value); toast('Remitentes guardados', 'ok'); };
@@ -1699,13 +1738,14 @@ function editar(id, centro, pre){
   modal('<div class="modal-head"><h2>' + (orig ? 'Editar' : (p.enRuta ? 'Nueva parada de la ruta' : 'Nuevo lugar')) + '</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
     '<form id="fEd" class="grid2">' +
     '<label class="f span2">Nombre<input id="eNom" required value="' + esc(p.nombre) + '" placeholder="Ej: Camping Los Arrayanes"></label>' +
-    '<label class="f">Tipo<select id="eTipo">' + Object.keys(TIPOS).map(k => '<option value="' + k + '"' + (k === p.tipo ? ' selected' : '') + '>' + TIPOS[k] + '</option>').join('') + '</select></label>' +
+    '<label class="f span2">Tipo<select id="eTipo">' + Object.keys(TIPOS).map(k => '<option value="' + k + '"' + (k === p.tipo ? ' selected' : '') + '>' + TIPOS[k] + '</option>').join('') + '</select></label>' +
+    '<label class="f span2">Ubicación (coordenadas o link de Google Maps)<input id="eCoord" value="' + esc(coordTxt) + '" placeholder="-45.5729, -72.0678 o pega un link" inputmode="text"></label>' +
+    '<div class="span2 btn-row"><button class="btn sm" type="button" id="eAqui">Usar mi ubicación</button><span class="dim tiny" id="eCoordMsg" style="align-self:center"></span></div>' +
+    '<details class="span2 mas-det"' + (orig || p.enRuta || p.tel || p.notas || p.camping ? ' open' : '') + '><summary>Más detalles <span class="dim small">fecha, noches, costo, teléfono, notas</span></summary><div class="grid2">' +
     '<label class="f"><span id="eFechaT">' + (p.enRuta ? 'Llegada' : 'Fecha') + '</span><input id="eFecha" type="date" value="' + esc(p.fecha) + '"></label>' +
     '<label class="f" id="eSalW">Partida<input id="eSal" type="date" value="' + esc(p.salida || salidaDe(p)) + '"></label>' +
     '<label class="check span2"><input type="checkbox" id="eRuta" ' + (p.enRuta ? 'checked' : '') + '> Es una parada de la ruta (forma un grupo y se numera)</label>' +
     '<label class="f span2" id="eGrupoW">Grupo<select id="eGrupo"><option value="">Automático: la parada más cercana</option>' + rutaParadas().filter(s => s.id !== p.id).map((s, i) => '<option value="' + esc(s.id) + '"' + (p.grupo === s.id ? ' selected' : '') + '>' + (i + 1) + '. ' + esc(s.nombre) + '</option>').join('') + '</select><span class="dim tiny" id="eGrupoHint" style="font-weight:600"></span></label>' +
-    '<label class="f span2">Ubicación (coordenadas o link de Google Maps)<input id="eCoord" value="' + esc(coordTxt) + '" placeholder="-45.5729, -72.0678 o pega un link" inputmode="text"></label>' +
-    '<div class="span2 btn-row"><button class="btn sm" type="button" id="eAqui">Usar mi ubicación</button><span class="dim tiny" id="eCoordMsg" style="align-self:center"></span></div>' +
     '<label class="f">Noches<input id="eNoches" type="number" min="0" step="1" value="' + esc(p.noches !== '' && p.noches != null ? p.noches : (p.fecha && p.salida ? difDias(p.fecha, p.salida) : '')) + '"></label>' +
     '<label class="f">Costo estimado ($)<input id="eCosto" type="number" min="0" step="500" value="' + esc(p.costo) + '"></label>' +
     '<label class="f span2">Camping / alojamiento<input id="eCamp" value="' + esc(p.camping) + '" placeholder="Nombre, precio por noche…"></label>' +
@@ -1713,6 +1753,7 @@ function editar(id, centro, pre){
     '<label class="f span2">Notas<textarea id="eNotas" placeholder="Qué ver, horarios, combustible, recomendaciones…">' + esc(p.notas) + '</textarea></label>' +
     '<div class="span2"><div class="f" style="font-size:.82rem;font-weight:700;color:var(--dim);margin-bottom:6px">Links</div><div id="eLinks"></div><button class="btn sm" type="button" id="eAddLink">+ Agregar link</button></div>' +
     '<label class="check span2"><input type="checkbox" id="eVis" ' + (p.visitado ? 'checked' : '') + '> Ya pasé por aquí</label>' +
+    '</div></details>' +
     '</form>' +
     '<div class="modal-foot">' + (orig ? '<button class="btn danger" type="button" id="eBorrar">Eliminar</button>' : '<span></span>') + '<div class="btn-row"><button class="btn" type="button" data-cerrar>Cancelar</button><button class="btn primary" type="submit" form="fEd">Guardar</button></div></div>');
   const links = p.links.slice();
