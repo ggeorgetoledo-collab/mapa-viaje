@@ -485,6 +485,7 @@ textarea{ min-height:100px; resize:vertical; }
       <h2>Guardar lugares desde Google Maps</h2>
       <p class="dim small" style="margin:0">En Maps toca un lugar → <b>Compartir</b> → <b>Ruta Austral</b>. Se abre el formulario con el nombre, la dirección, el teléfono (si viene o está en OpenStreetMap) y el link; la ubicación sale del link o se busca en OpenStreetMap. El lugar queda en el grupo de la parada más cercana.</p>
     </div>
+    <div class="card" id="cuentaBox"></div>
     <div class="card">
       <h2>Respaldo</h2>
       <p class="dim small">Todo se guarda en este teléfono y, si hay grupo, en Google Drive. Exporta un respaldo de vez en cuando.</p>
@@ -499,7 +500,7 @@ textarea{ min-height:100px; resize:vertical; }
     </div>
     <div class="card">
       <h2>Ajustes</h2>
-      <p class="dim tiny" style="margin-top:-6px">Versión 57 · 8-dic-2026 · botones de parada compactos</p>
+      <p class="dim tiny" style="margin-top:-6px">Versión 58 · 14-dic-2026 · cuenta de Google y recuperar viajes</p>
       <label class="check"><input type="checkbox" id="optOscuro"> Modo oscuro</label>
       <label class="check"><input type="checkbox" id="optGps"> Usar mi ubicación para preguntarme si llegué a una parada</label>
       <h3>Zona de riesgo</h3>
@@ -725,7 +726,7 @@ function ir(v){
   if(v === 'grupo') pintarGrupo();
   if(v === 'inicio') pintarInicio();
   if(v === 'ruta') pintarRuta();
-  if(v === 'mas') pintarMapasOff();
+  if(v === 'mas'){ pintarMapasOff(); pintarCuenta(); }
   if(v === 'ir' || v === 'inicio'){ pintarUbi(); leerGps(); }
   if(v === 'mas') $('#optGps').checked = gpsOn();
   if(v === 'mas') $('#optOscuro').checked = document.documentElement.getAttribute('data-theme') === 'dark';
@@ -776,6 +777,11 @@ function pintarInicio(){
       '<div class="btn-row senal-acc"><a class="btn primary" href="' + esc(gmaps(sig)) + '" target="_blank" rel="noopener">Cómo llegar</a><button class="btn" type="button" id="letLug">' + (nL ? nL + (nL === 1 ? ' lugar cerca' : ' lugares cerca') : 'Lugares cerca') + '</button></div>';
     $('#letLug').onclick = () => abrirGrupo(sig.id);
   } else $('#letrero').innerHTML = r.length ? '<div class="senal" style="margin-bottom:18px"><div class="senal-fila"><div class="senal-n">Fin del camino</div></div><div class="senal-s" style="padding-left:0">Todas las paradas quedaron marcadas como visitadas</div></div>' : '';
+  if(!cuentaG() && !V.lista.some(v => grupoDeViaje(v.id).fileId) && !viajeTocado(V.actual)){
+    const pd = document.createElement('div'); pd.className = 'note'; pd.style.cssText = 'margin:0 0 18px;cursor:pointer';
+    pd.innerHTML = '<b>¿Ya usabas Ruta Austral en otro dispositivo?</b> Conecta tu cuenta de Google en <b>Más</b> para recuperar tus viajes. Toca aquí.';
+    pd.onclick = () => ir('mas'); $('#letrero').prepend(pd);
+  }
 
 
   // Bencina: dónde cargar desde la próxima parada
@@ -2390,7 +2396,7 @@ async function sincronizar(o){
   }finally{ sync.corriendo = false; pintarChip(); if(vista === 'inicio') pintarInicio(); }
 }
 let tSync = null;
-window.programarSync = () => { if(!G.fileId) return; sync.sucio = true; G.sucio = true; guardarG(); pintarChip(); clearTimeout(tSync); tSync = setTimeout(() => sincronizar({ silencioso:true }), 2500); };
+window.programarSync = () => { if(!G.fileId){ clearTimeout(tSync); tSync = setTimeout(respaldoAuto, 3000); return; } sync.sucio = true; G.sucio = true; guardarG(); pintarChip(); clearTimeout(tSync); tSync = setTimeout(() => sincronizar({ silencioso:true }), 2500); };
 setInterval(() => { if(G.fileId && document.visibilityState === 'visible' && tokOk()) sincronizar({ silencioso:true }); else pintarChip(); }, 60000);
 document.addEventListener('visibilitychange', () => { if(document.visibilityState === 'visible' && G.fileId && tokOk()) sincronizar({ silencioso:true }); });
 window.addEventListener('online', () => { if(G.fileId && tokOk()) sincronizar({ silencioso:true }); pintarChip(); });
@@ -2499,6 +2505,121 @@ async function flujoUnir(id){
   if(m && m[1] === G.fileId) history.replaceState(null, '', location.pathname);
 })();
 
+/* ---------- Cuenta de Google: respaldo automático de todos los viajes y recuperarlos en otro dispositivo ----------
+   Cada viaje es un archivo en tu Google Drive (el mismo que usa el grupo). Con la cuenta conectada, los viajes sin
+   archivo se suben solos; en otro teléfono o computador entras con la misma cuenta y "Recuperar" los trae. */
+function cuentaG(){ try{ return JSON.parse(leerOpt('ra_cuenta')) || null; }catch(e){ return null; } }
+const CUENTA = 'ra_cuenta';
+function grupoDeViaje(id){ try{ return id === V.actual ? G : (JSON.parse(localStorage.getItem('ra_grupo' + sufijo(id))) || {}); }catch(e){ return {}; } }
+function datosDeViaje(id){ try{ return id === V.actual ? D : JSON.parse(localStorage.getItem('ra_datos' + sufijo(id))); }catch(e){ return null; } }
+function viajeTocado(id){ const d = datosDeViaje(id); return !!(d && (d.paradas || []).some(p => p.u)); }
+async function archivoNuevo(nombre, pq){
+  const meta = { name:'Ruta Austral – ' + nombre + '.json', mimeType:'application/json', description:'Viaje de la app Ruta Austral. No lo edites a mano.', appProperties:{ rutaAustral:'1' } };
+  const fd = new FormData();
+  fd.append('metadata', new Blob([JSON.stringify(meta)], { type:'application/json' }));
+  fd.append('file', new Blob([JSON.stringify(pq)], { type:'application/json' }));
+  return (await gfetch(UPL + '?uploadType=multipart&fields=id,webViewLink', { method:'POST', body:fd })).json();
+}
+// Sube a Drive los viajes con datos propios que aún no tienen archivo. Devuelve cuántos subió.
+async function respaldarTodo(){
+  let n = 0;
+  for(const v of V.lista){
+    if(grupoDeViaje(v.id).fileId || !viajeTocado(v.id)) continue;
+    if(v.id === V.actual){ await crearGrupo(v.nombre); n++; continue; }
+    const d = datosDeViaje(v.id);
+    const j = await archivoNuevo(v.nombre, { app:'ruta-austral', v:2, nombre:v.nombre, paradas:d.paradas || [], borradas:d.borradas || {}, editado:Date.now(), por:G.email || '', gkey:GK() || undefined });
+    try{ localStorage.setItem('ra_grupo' + sufijo(v.id), JSON.stringify({ email:G.email, miNombre:G.miNombre, fileId:j.id, nombre:v.nombre, link:j.webViewLink, dueno:true, at:Date.now() })); }catch(e){}
+    n++;
+  }
+  return n;
+}
+async function viajesEnDrive(){
+  const q = "name contains 'Ruta Austral' and mimeType = 'application/json' and trashed = false";
+  const j = await (await gfetch(DRV + '?q=' + encodeURIComponent(q) + '&pageSize=100&orderBy=modifiedTime desc&includeItemsFromAllDrives=true&supportsAllDrives=true&fields=files(id,name,ownedByMe,modifiedTime,webViewLink,owners(displayName,emailAddress))')).json();
+  const ya = new Set(V.lista.map(v => grupoDeViaje(v.id).fileId).filter(Boolean));
+  return (j.files || []).map(f => Object.assign(f, { yaEsta:ya.has(f.id), titulo:f.name.replace(/^Ruta Austral\s*[–-]\s*/, '').replace(/\.json$/i, '') }));
+}
+async function recuperar(files){
+  let primero = null, reusar = !G.fileId && !viajeTocado(V.actual) ? V.actual : null, n = 0;
+  for(const f of files){
+    let rem; try{ rem = await (await gfetch(DRV + '/' + f.id + '?alt=media&supportsAllDrives=true')).json(); }catch(e){ continue; }
+    if(!rem || rem.app !== 'ruta-austral') continue;
+    const id = reusar || ('v' + Date.now().toString(36) + n); reusar = null;
+    const nombre = rem.nombre || f.titulo || 'Viaje';
+    const paradas = (rem.paradas || []).map(p => nuevaParada(Object.assign({}, p, { links:Array.isArray(p.links) ? p.links : [] })));
+    try{
+      localStorage.setItem('ra_datos' + sufijo(id), JSON.stringify({ v:2, borradas:rem.borradas || {}, paradas }));
+      localStorage.setItem('ra_grupo' + sufijo(id), JSON.stringify({ email:G.email, miNombre:G.miNombre, fileId:f.id, nombre, link:f.webViewLink, dueno:!!f.ownedByMe, at:Date.now() }));
+    }catch(e){ toast('El teléfono no tiene espacio para guardar "' + nombre + '"', 'bad'); continue; }
+    if(rem.gkey && !GK()) escribirOpt('ra_gkey', rem.gkey);
+    const v = V.lista.find(x => x.id === id); if(v) v.nombre = nombre; else V.lista.push({ id, nombre });
+    if(!primero) primero = id; n++;
+  }
+  if(!n) return 0;
+  guardarViajes();
+  toast(n === 1 ? 'Viaje recuperado' : n + ' viajes recuperados', 'ok');
+  setTimeout(() => cambiarViaje(primero), 700);
+  return n;
+}
+async function conectarCuenta(){
+  await cargarGIS(); await entrar();
+  escribirOpt(CUENTA, JSON.stringify({ email:G.email, nombre:G.miNombre || '', auto:true, desde:Date.now() }));
+  // Primero busca viajes ya guardados (para no duplicar en un teléfono nuevo) y luego respalda los de este teléfono
+  let lista = []; try{ lista = (await viajesEnDrive()).filter(f => !f.yaEsta); }catch(e){}
+  if(lista.length) return elegirRecuperar(lista, true);
+  const n = await respaldarTodo();
+  toast(n ? (n === 1 ? 'Tu viaje quedó respaldado en Google Drive' : n + ' viajes respaldados en Google Drive') : 'Cuenta conectada', 'ok');
+  pintarChip(); pintarCuenta();
+}
+function elegirRecuperar(lista, alConectar){
+  const fmtF = t => new Date(t).toLocaleDateString('es-CL', { day:'numeric', month:'short', year:'numeric' });
+  modal('<div class="modal-head"><h2>Viajes en tu Google Drive</h2><button class="x" type="button" data-cerrar aria-label="Cerrar">✕</button></div>' +
+    '<p class="dim small" style="margin-top:0">Marca los que quieres traer a este dispositivo. Cada uno queda como un viaje aparte y se mantiene sincronizado.</p>' +
+    lista.map((f, i) => '<label class="vj" style="cursor:pointer"><input type="checkbox" data-rec="' + i + '"' + (f.yaEsta ? ' disabled' : ' checked') + ' style="width:22px;height:22px;flex:none"><span class="tx"><b>' + esc(f.titulo) + '</b><small>' + esc([f.yaEsta ? 'ya está en este dispositivo' : '', f.ownedByMe ? 'tuyo' : 'compartido por ' + ((f.owners && f.owners[0] && (f.owners[0].displayName || f.owners[0].emailAddress)) || 'otra persona'), 'editado el ' + fmtF(f.modifiedTime)].filter(Boolean).join(' · ')) + '</small></span></label>').join('') +
+    '<div class="modal-foot"><button class="btn" type="button" data-cerrar>' + (alConectar ? 'Ahora no' : 'Cancelar') + '</button><button class="btn primary" type="button" id="recOk">Recuperar</button></div>');
+  $('#recOk').onclick = async () => {
+    const sel = lista.filter((f, i) => { const c = document.querySelector('[data-rec="' + i + '"]'); return c && c.checked && !f.yaEsta; });
+    if(!sel.length){ toast('Marca al menos un viaje', 'bad'); return; }
+    $('#recOk').disabled = true; $('#recOk').textContent = 'Recuperando…';
+    try{
+      // los viajes con datos de este dispositivo también se respaldan, así no se pierden
+      if(alConectar) await respaldarTodo().catch(() => {});
+      if(!(await recuperar(sel))){ toast('No se pudo leer ninguno de esos archivos', 'bad'); $('#recOk').disabled = false; $('#recOk').textContent = 'Recuperar'; }
+    }catch(e){ toast(e.message, 'bad'); $('#recOk').disabled = false; $('#recOk').textContent = 'Recuperar'; }
+  };
+}
+function pintarCuenta(){
+  const box = $('#cuentaBox'); if(!box) return;
+  const c = cuentaG();
+  const total = V.lista.length, enDrive = V.lista.filter(v => grupoDeViaje(v.id).fileId).length;
+  if(!c){
+    box.innerHTML = '<h2>Cuenta de Google</h2><p class="dim small" style="margin-top:0">Conecta tu cuenta para que todos tus viajes queden guardados en tu Google Drive y se sincronicen solos. En otro teléfono o computador abres la app, conectas la misma cuenta y recuperas tus viajes.</p>' +
+      '<div class="btn-row"><button class="btn primary" type="button" id="ctaConectar">Conectar mi cuenta de Google</button></div>' +
+      '<p class="dim tiny" style="margin-bottom:0">Si ya usabas la app en otro dispositivo, este mismo botón te muestra los viajes que tienes guardados.</p>';
+    $('#ctaConectar').onclick = async () => { try{ await conectarCuenta(); }catch(e){ toast(e.message, 'bad'); } };
+    return;
+  }
+  box.innerHTML = '<h2>Cuenta de Google</h2><div class="caja" style="margin:0 0 10px"><div><div class="caja-l">Conectada</div><div class="caja-n" style="font-size:1rem">' + esc(c.email || '') + '</div><div class="caja-s">' + enDrive + ' de ' + total + (total === 1 ? ' viaje' : ' viajes') + ' respaldados en Google Drive</div></div></div>' +
+    '<div class="btn-row"><button class="btn primary" type="button" id="ctaRec">Recuperar viajes de mi Drive</button>' + (enDrive < V.lista.filter(v => viajeTocado(v.id) || grupoDeViaje(v.id).fileId).length ? '<button class="btn" type="button" id="ctaResp">Respaldar ahora</button>' : '') + '<button class="btn" type="button" id="ctaSalir">Desconectar</button></div>' +
+    '<p class="dim tiny" style="margin-bottom:0">Los viajes nuevos que crees se respaldan solos. Los cambios se suben cada vez que editas (o al volver la señal).</p>';
+  $('#ctaRec').onclick = async () => {
+    try{
+      if(!tokOk()){ await cargarGIS(); await entrar(); }
+      const l = await viajesEnDrive();
+      if(!l.length){ toast('No encontré viajes de Ruta Austral en tu Drive', ''); return; }
+      if(!l.some(f => !f.yaEsta)){ toast('Todos tus viajes de Drive ya están en este dispositivo', 'ok'); return; }
+      elegirRecuperar(l, false);
+    }catch(e){ toast(e.message, 'bad'); }
+  };
+  if($('#ctaResp')) $('#ctaResp').onclick = async () => { try{ if(!tokOk()){ await cargarGIS(); await entrar(); } const n = await respaldarTodo(); toast(n ? 'Respaldado en Google Drive' : 'Ya estaba todo respaldado', 'ok'); pintarChip(); pintarCuenta(); }catch(e){ toast(e.message, 'bad'); } };
+  $('#ctaSalir').onclick = () => confirmar('Desconectar la cuenta', 'Los viajes nuevos dejarán de respaldarse solos. Lo que ya está en Drive se queda ahí y los viajes que ya están sincronizados siguen así.', 'Desconectar', () => { try{ localStorage.removeItem(CUENTA); }catch(e){} pintarCuenta(); });
+}
+// Respaldo automático al abrir un viaje con datos que aún no está en Drive
+async function respaldoAuto(){
+  const c = cuentaG(); if(!c || !c.auto || G.fileId || !viajeTocado(V.actual) || !navigator.onLine || !tokOk()) return;
+  try{ await crearGrupo(viajeActual().nombre); pintarChip(); }catch(e){}
+}
+
 
 
 /* ---------- mis viajes ---------- */
@@ -2537,7 +2658,7 @@ if('serviceWorker' in navigator && location.protocol === 'https:') navigator.ser
 ir(G.pendiente && !G.fileId ? 'grupo' : 'inicio');
 pintarChip();
 recibirCompartido();
-if(G.fileId || G.pendiente) cargarGIS().then(() => { if(G.fileId && tokOk()) sincronizar({ silencioso:true }); }).catch(() => {});
+if(G.fileId || G.pendiente || cuentaG()) cargarGIS().then(() => { if(G.fileId && tokOk()) sincronizar({ silencioso:true }); else respaldoAuto(); }).catch(() => {});
 }
 </script>
 </body>
